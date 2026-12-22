@@ -142,6 +142,19 @@
             <span id="micBtnLabel">Listen with Mic</span>
           </button>
 
+          <button id="identifyBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--primary)] bg-[var(--background)] text-xs font-semibold text-[var(--primary)] hover:opacity-90 active:scale-[0.98] transition">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18V5l12-2v13"></path>
+              <circle cx="6" cy="18" r="3"></circle>
+              <circle cx="18" cy="16" r="3"></circle>
+            </svg>
+            <span id="identifyBtnLabel">Identify Song</span>
+          </button>
+
+          <button id="rescanBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)] active:scale-[0.98] transition" title="Clear buffers and re-scan the current song">
+            <span>Re-scan</span>
+          </button>
+
           <button id="demoToggleBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)] active:scale-[0.98] transition">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polygon points="6 3 20 12 6 21 6 3"></polygon>
@@ -159,6 +172,21 @@
             <span id="audioMuteLabel">Sound On</span>
           </button>
           <span id="demoTrackLabel" class="hidden text-xs truncate max-w-[180px] sm:max-w-none"></span>
+        </div>
+      </div>
+
+      <!-- Identified Song Result Banner -->
+      <div id="identifiedCard" class="hidden px-3.5 sm:px-5 py-2.5 border-b border-[var(--card-border)] bg-[var(--background)] flex flex-wrap items-center gap-3">
+        <img id="idArtwork" src="" alt="" class="hidden w-10 h-10 rounded-lg object-cover border border-[var(--border)] shrink-0" />
+        <div class="flex-1 min-w-0">
+          <div class="text-xs text-[var(--muted-foreground)] uppercase tracking-wider font-medium" id="idStatusLabel">Detected Song</div>
+          <div class="text-sm font-semibold truncate" id="idTitle">—</div>
+          <div class="text-xs text-[var(--muted-foreground)] truncate" id="idArtist">—</div>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs shrink-0">
+          <a id="idSpotifyLink" href="#" target="_blank" rel="noopener" class="hidden px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">Spotify</a>
+          <a id="idAppleLink" href="#" target="_blank" rel="noopener" class="hidden px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">Apple</a>
+          <button id="idCloseBtn" type="button" class="px-1.5 py-1 text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-label="Dismiss song">✕</button>
         </div>
       </div>
 
@@ -238,12 +266,12 @@
           <span>Auto-update from audio</span>
         </label>
         <button id="diagToggleBtn" type="button" class="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)] transition">
-          <span>Mic Info</span>
+          <span>Mic &amp; ID Info</span>
         </button>
       </div>
 
       <!-- Collapsible Mic & Browser Diagnostics Panel -->
-      <div id="diagPanel" class="hidden px-3.5 sm:px-5 py-3 border-t border-[var(--card-border)] bg-[var(--background)] text-xs space-y-2">
+      <div id="diagPanel" class="hidden px-3.5 sm:px-5 py-3 border-t border-[var(--card-border)] bg-[var(--background)] text-xs space-y-3">
         <div class="flex items-center justify-between gap-2">
           <span class="font-semibold text-[var(--foreground)]">Browser &amp; Microphone Diagnostics</span>
           <button id="diagRefreshBtn" type="button" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Refresh</button>
@@ -267,6 +295,15 @@
           </div>
         </div>
         <p id="diagAdvice" class="text-[var(--muted-foreground)] leading-relaxed"></p>
+
+        <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
+          <label class="block font-semibold text-[var(--foreground)]" for="auddTokenInput">Song Identification (AudD API Token — optional)</label>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="auddTokenInput" type="password" placeholder="Leave blank for AudD trial, or paste free token" class="flex-1 min-w-[200px] rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+            <button id="saveAuddTokenBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--primary)]">Save</button>
+          </div>
+          <p class="text-[var(--muted-foreground)]">Stored only on your phone. Get a free token at <a href="https://dashboard.audd.io/" target="_blank" rel="noopener" class="underline text-[var(--primary)]">dashboard.audd.io</a> if the shared trial limit is reached.</p>
+        </div>
       </div>
     </section>
 
@@ -411,9 +448,9 @@
     // =========================================================================
     const NOTE_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 
-    // Krumhansl-Schmuckler key profiles (rotated per root note)
-    const MAJOR_PROFILE = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
-    const MINOR_PROFILE = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+    // Temperley key profiles (better accuracy on modern pop / electronic / hip-hop)
+    const MAJOR_PROFILE = [5.0, 2.0, 3.5, 2.0, 4.5, 4.0, 2.0, 4.5, 2.0, 3.5, 1.5, 4.0];
+    const MINOR_PROFILE = [5.0, 2.0, 3.5, 4.5, 2.0, 4.0, 2.0, 4.5, 3.5, 2.0, 1.5, 4.0];
 
     // Complete Camelot mapping (1A-12A minor, 1B-12B major)
     const CAMELOT_KEYS = [
@@ -583,12 +620,19 @@
     let demoGain = null;
     let demoStep = 0;
 
-    // Beat detection buffers
-    let lowEnergyHistory = [];
-    let onsetTimes = [];
-    let lastOnsetTime = 0;
+    // Beat detection (Spectral Flux + Autocorrelation Comb Filter) buffers
+    let prevSpectrum = null;
+    let fluxSamples = []; // { t: ms, v: number }
+    let bpmHistory = [];  // recent BPM estimates for median smoothing
+    let lastBpmEval = 0;
+    let lastKickPulse = 0;
+    let isIdentifying = false;
+
+    // Harmonic Key detection buffers
+    let chromaLong = new Array(12).fill(0);
     let chromaSmooth = new Array(12).fill(0);
     let keyVoteBuffer = [];
+    let keyFrames = 0;
 
     // =========================================================================
     // 4. DOM References
@@ -608,6 +652,19 @@
       noticeCloseBtn: $("noticeCloseBtn"),
       micToggleBtn: $("micToggleBtn"),
       micBtnLabel: $("micBtnLabel"),
+      identifyBtn: $("identifyBtn"),
+      identifyBtnLabel: $("identifyBtnLabel"),
+      rescanBtn: $("rescanBtn"),
+      idArtwork: $("idArtwork"),
+      identifiedCard: $("identifiedCard"),
+      idStatusLabel: $("idStatusLabel"),
+      idTitle: $("idTitle"),
+      idArtist: $("idArtist"),
+      idSpotifyLink: $("idSpotifyLink"),
+      idAppleLink: $("idAppleLink"),
+      idCloseBtn: $("idCloseBtn"),
+      auddTokenInput: $("auddTokenInput"),
+      saveAuddTokenBtn: $("saveAuddTokenBtn"),
       demoToggleBtn: $("demoToggleBtn"),
       demoBtnLabel: $("demoBtnLabel"),
       tapTempoBtn: $("tapTempoBtn"),
@@ -758,6 +815,26 @@
       return audioCtx;
     }
 
+    function resetDspBuffers() {
+      prevSpectrum = null;
+      fluxSamples = [];
+      bpmHistory = [];
+      lastBpmEval = 0;
+      lastKickPulse = 0;
+      chromaLong.fill(0);
+      chromaSmooth.fill(0);
+      keyVoteBuffer = [];
+      keyFrames = 0;
+      state.bpmConf = 0;
+      state.keyConf = 0;
+    }
+
+    function rescanAudio() {
+      resetDspBuffers();
+      renderHeaderReadouts();
+      showToast("Re-scanning — keep mic near speaker for 6–10s");
+    }
+
     function stopAllAudio() {
       if (demoTimer) {
         clearInterval(demoTimer);
@@ -778,9 +855,8 @@
       analyser = null;
       state.sourceMode = "manual";
       state.audioLevel = 0;
-      lowEnergyHistory = [];
-      onsetTimes = [];
-      keyVoteBuffer = [];
+      resetDspBuffers();
+      if (els.rescanBtn) els.rescanBtn.classList.add("hidden");
       updateAudioUI();
     }
 
@@ -813,18 +889,19 @@
         });
         sourceNode = ctx.createMediaStreamSource(micStream);
         analyser = ctx.createAnalyser();
-        analyser.fftSize = 4096;
-        analyser.smoothingTimeConstant = 0.72;
+        // 8192-point FFT (~5.86 Hz bins at 48 kHz) gives far better pitch/key separation;
+        // low smoothing preserves crisp drum transients for spectral-flux BPM tracking.
+        analyser.fftSize = 8192;
+        analyser.smoothingTimeConstant = 0.25;
         sourceNode.connect(analyser);
 
         freqData = new Uint8Array(analyser.frequencyBinCount);
         timeData = new Uint8Array(analyser.fftSize);
         state.sourceMode = "mic";
-        state.bpmConf = 0;
-        state.keyConf = 0;
-        chromaSmooth.fill(0);
+        resetDspBuffers();
+        if (els.rescanBtn) els.rescanBtn.classList.remove("hidden");
         updateAudioUI();
-        showToast("Listening to microphone…");
+        showToast("Listening… hold near speaker for 6–10 seconds");
       } catch (err) {
         const msg = err && err.name === "NotAllowedError"
           ? "Microphone permission was denied. Allow mic access in your phone browser settings and try again, or use Demo Track / Tap Tempo."
@@ -962,102 +1039,188 @@
       state.audioLevel = Math.min(100, Math.round(rms * 280));
       els.inputLevelText.textContent = state.audioLevel + "%";
 
-      // 1) Low-frequency energy for beat onset detection (approx 45–160 Hz)
       const sampleRate = audioCtx ? audioCtx.sampleRate : 44100;
       const binHz = sampleRate / analyser.fftSize;
-      const minKickBin = Math.max(1, Math.floor(45 / binHz));
-      const maxKickBin = Math.min(freqData.length - 1, Math.ceil(160 / binHz));
 
-      let kickEnergy = 0;
-      for (let b = minKickBin; b <= maxKickBin; b++) {
-        kickEnergy += freqData[b];
-      }
-      kickEnergy /= (maxKickBin - minKickBin + 1);
-
+      // 1) Dual-band log-magnitude spectral flux for crisp BPM tracking
       if (state.sourceMode === "mic") {
-        lowEnergyHistory.push(kickEnergy);
-        if (lowEnergyHistory.length > 48) lowEnergyHistory.shift();
+        const maxFluxBin = Math.min(freqData.length - 1, Math.ceil(2400 / binHz));
+        const minKickBin = Math.max(1, Math.floor(55 / binHz));
+        const maxKickBin = Math.min(maxFluxBin, Math.ceil(220 / binHz));
 
-        if (lowEnergyHistory.length >= 16) {
-          const avg = lowEnergyHistory.reduce((a, b) => a + b, 0) / lowEnergyHistory.length;
-          const variance = lowEnergyHistory.reduce((a, b) => a + Math.pow(b - avg, 2), 0) / lowEnergyHistory.length;
-          const std = Math.sqrt(variance);
-          const threshold = Math.max(avg + Math.max(std * 1.35, 16), 38);
+        if (!prevSpectrum || prevSpectrum.length !== freqData.length) {
+          prevSpectrum = new Float32Array(freqData.length);
+          for (let b = 0; b <= maxFluxBin; b++) {
+            prevSpectrum[b] = Math.log1p(freqData[b] * 0.08);
+          }
+        } else {
+          let lowFlux = 0;
+          let midFlux = 0;
+          for (let b = minKickBin; b <= maxFluxBin; b++) {
+            const cur = Math.log1p(freqData[b] * 0.08);
+            const diff = cur - prevSpectrum[b];
+            prevSpectrum[b] = cur;
+            if (diff > 0) {
+              if (b <= maxKickBin) lowFlux += diff;
+              else midFlux += diff;
+            }
+          }
+          const combinedFlux = (lowFlux / Math.max(1, maxKickBin - minKickBin + 1)) * 1.0 +
+                               (midFlux / Math.max(1, maxFluxBin - maxKickBin)) * 0.35;
 
-          if (kickEnergy > threshold && nowMs - lastOnsetTime > 260) {
-            lastOnsetTime = nowMs;
-            onsetTimes.push(nowMs);
-            if (onsetTimes.length > 18) onsetTimes.shift();
+          fluxSamples.push({ t: nowMs, v: combinedFlux });
+          // Keep last 10.5 seconds of flux history
+          while (fluxSamples.length > 0 && nowMs - fluxSamples[0].t > 10500) {
+            fluxSamples.shift();
+          }
+
+          // Light visual beat pulse on strong transient
+          if (combinedFlux > 0.32 && nowMs - lastKickPulse > 290) {
+            lastKickPulse = nowMs;
             triggerBeatPulse();
-            estimateBpmFromOnsets();
+          }
+
+          // Run autocorrelation BPM solver every 550 ms once we have >= 3.5s of audio
+          if (fluxSamples.length > 40 && nowMs - fluxSamples[0].t >= 3500 && nowMs - lastBpmEval >= 550) {
+            lastBpmEval = nowMs;
+            estimateBpmAutocorrelation();
           }
         }
       }
 
-      // 2) Chromagram extraction (80 Hz – 1800 Hz mapped to 12 pitch classes)
+      // 2) Peak-weighted Harmonic Chromagram (130 Hz – 1200 Hz, C3–D6)
+      // Ignoring <130 Hz drops muddy kick drums; local peak picking suppresses broadband room/snare noise.
       const rawChroma = new Array(12).fill(0);
-      const minKeyBin = Math.max(2, Math.floor(80 / binHz));
-      const maxKeyBin = Math.min(freqData.length - 1, Math.ceil(1800 / binHz));
+      const minKeyBin = Math.max(2, Math.floor(130 / binHz));
+      const maxKeyBin = Math.min(freqData.length - 2, Math.ceil(1200 / binHz));
+
+      // Compute adaptive noise floor across harmonic band
+      let bandSum = 0;
+      let bandCount = 0;
+      for (let b = minKeyBin; b <= maxKeyBin; b++) {
+        bandSum += freqData[b];
+        bandCount++;
+      }
+      const noiseFloor = Math.max(24, (bandSum / Math.max(1, bandCount)) * 1.35);
 
       for (let b = minKeyBin; b <= maxKeyBin; b++) {
-        const mag = freqData[b] / 255;
-        if (mag < 0.08) continue;
+        const val = freqData[b];
+        if (val < noiseFloor) continue;
+        // Local spectral peak check: ignore flat broadband energy
+        if (val < freqData[b - 1] || val < freqData[b + 1]) continue;
+
+        const mag = Math.log1p((val / 255) * 9);
         const freq = b * binHz;
         const midi = 69 + 12 * Math.log2(freq / 440);
-        const pitchClass = ((Math.round(midi) % 12) + 12) % 12;
-        rawChroma[pitchClass] += mag * mag;
+        const basePc = ((Math.round(midi) % 12) + 12) % 12;
+        const frac = midi - Math.round(midi); // -0.5..0.5 semitone offset
+        const weight = Math.exp(-(frac * frac) / (2 * 0.22 * 0.22));
+        rawChroma[basePc] += mag * mag * weight;
       }
 
       const maxChroma = Math.max(...rawChroma, 0.0001);
       for (let i = 0; i < 12; i++) {
         const norm = rawChroma[i] / maxChroma;
-        chromaSmooth[i] = chromaSmooth[i] * 0.86 + norm * 0.14;
+        // Fast bar for live visual display
+        chromaSmooth[i] = chromaSmooth[i] * 0.80 + norm * 0.20;
         state.chroma[i] = chromaSmooth[i];
+        // Slow long-term average for accurate key locking across whole phrases
+        if (state.sourceMode === "mic" && state.audioLevel > 3) {
+          chromaLong[i] = keyFrames < 10
+            ? (chromaLong[i] * keyFrames + norm) / (keyFrames + 1)
+            : chromaLong[i] * 0.97 + norm * 0.03;
+        }
       }
 
-      if (state.sourceMode === "mic" && state.audioLevel > 4) {
-        estimateKeyFromChroma();
+      if (state.sourceMode === "mic" && state.audioLevel > 3) {
+        keyFrames++;
+        if (keyFrames >= 12 && keyFrames % 8 === 0) {
+          estimateKeyFromChroma();
+        }
       }
     }
 
-    function estimateBpmFromOnsets() {
-      if (onsetTimes.length < 4) return;
-      const intervals = [];
-      for (let i = 1; i < onsetTimes.length; i++) {
-        const dt = onsetTimes[i] - onsetTimes[i - 1];
-        if (dt >= 270 && dt <= 1500) intervals.push(dt);
+    function estimateBpmAutocorrelation() {
+      if (fluxSamples.length < 40) return;
+      const t0 = fluxSamples[0].t;
+      const tEnd = fluxSamples[fluxSamples.length - 1].t;
+      const duration = tEnd - t0;
+      if (duration < 3500) return;
+
+      // Resample irregular rAF flux curve onto uniform 50 Hz grid (dt = 20 ms)
+      const dt = 20;
+      const N = Math.floor(duration / dt);
+      if (N < 160) return;
+      const env = new Float32Array(N);
+      let sIdx = 0;
+      let mean = 0;
+      for (let i = 0; i < N; i++) {
+        const t = t0 + i * dt;
+        while (sIdx < fluxSamples.length - 2 && fluxSamples[sIdx + 1].t < t) sIdx++;
+        const a = fluxSamples[sIdx];
+        const b = fluxSamples[sIdx + 1] || a;
+        const alpha = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0;
+        env[i] = a.v + (b.v - a.v) * Math.max(0, Math.min(1, alpha));
+        mean += env[i];
       }
-      if (intervals.length < 3) return;
+      mean /= N;
+      for (let i = 0; i < N; i++) env[i] -= mean;
 
-      // Convert intervals to folded DJ BPM (76–162)
-      const votes = {};
-      intervals.forEach(dt => {
-        let bpm = 60000 / dt;
-        while (bpm < 76) bpm *= 2;
-        while (bpm > 162) bpm /= 2;
-        const bucket = Math.round(bpm);
-        votes[bucket] = (votes[bucket] || 0) + 1;
-        votes[bucket - 1] = (votes[bucket - 1] || 0) + 0.5;
-        votes[bucket + 1] = (votes[bucket + 1] || 0) + 0.5;
-      });
-
-      let bestBpm = state.bpm;
-      let bestScore = -1;
-      let totalScore = 0;
-      Object.entries(votes).forEach(([k, v]) => {
-        totalScore += v;
-        if (v > bestScore) {
-          bestScore = v;
-          bestBpm = parseInt(k, 10);
+      const acAtLag = (lagFloat) => {
+        const l0 = Math.floor(lagFloat);
+        const l1 = l0 + 1;
+        if (l1 >= N - 1) return 0;
+        const frac = lagFloat - l0;
+        let s0 = 0, s1 = 0;
+        const len = N - l1;
+        for (let i = 0; i < len; i++) {
+          s0 += env[i] * env[i + l0];
+          s1 += env[i] * env[i + l1];
         }
-      });
+        return (s0 * (1 - frac) + s1 * frac) / Math.max(1, len);
+      };
 
-      const conf = Math.min(98, Math.round((bestScore / Math.max(intervals.length, 1)) * 68));
-      state.bpmConf = Math.max(20, conf);
+      // Score BPM candidates 72..176 using harmonic comb reinforcement (0.5x + 1x + 2x lags)
+      let bestBpm = state.bpm;
+      let bestScore = -Infinity;
+      let secondScore = -Infinity;
 
-      if (state.autoLock && conf >= 45 && bestBpm !== state.bpm) {
-        state.bpm = bestBpm;
-        els.bpmSlider.value = String(bestBpm);
+      for (let bpm = 72; bpm <= 176; bpm += 0.5) {
+        const lag = (60000 / bpm) / dt;
+        const r1 = acAtLag(lag);
+        const r2 = acAtLag(lag * 2);
+        const rHalf = acAtLag(lag * 0.5);
+
+        // Gentle log-normal perceptual prior centered near 122 BPM to prevent octave confusion
+        const logDist = Math.log2(bpm / 122);
+        const prior = Math.exp(-(logDist * logDist) / (2 * 0.42 * 0.42));
+
+        const score = (r1 * 1.0 + Math.max(0, r2) * 0.55 + Math.max(0, rHalf) * 0.25) * (0.7 + 0.3 * prior);
+        if (score > bestScore) {
+          secondScore = bestScore;
+          bestScore = score;
+          bestBpm = bpm;
+        } else if (score > secondScore && Math.abs(bpm - bestBpm) > 4) {
+          secondScore = score;
+        }
+      }
+
+      if (bestScore <= 0) return;
+      const rounded = Math.round(bestBpm);
+      bpmHistory.push(rounded);
+      if (bpmHistory.length > 9) bpmHistory.shift();
+
+      // Median smooth to eliminate single-frame octave jumps
+      const sorted = [...bpmHistory].sort((a, b) => a - b);
+      const medianBpm = sorted[Math.floor(sorted.length / 2)];
+      const agreeing = bpmHistory.filter(b => Math.abs(b - medianBpm) <= 2).length;
+      const peakRatio = Math.max(0, Math.min(1, (bestScore - Math.max(0, secondScore)) / (bestScore + 1e-6)));
+      const conf = Math.min(97, Math.round((agreeing / bpmHistory.length) * 65 + peakRatio * 35));
+      state.bpmConf = Math.max(15, conf);
+
+      if (state.autoLock && bpmHistory.length >= 3 && conf >= 42 && medianBpm !== state.bpm) {
+        state.bpm = medianBpm;
+        els.bpmSlider.value = String(medianBpm);
         renderRecommendations();
         renderHeaderReadouts();
       } else {
@@ -1086,7 +1249,7 @@
       let secondCorr = -Infinity;
 
       for (let root = 0; root < 12; root++) {
-        const rotChroma = Array.from({ length: 12 }, (_, i) => chromaSmooth[(i + root) % 12]);
+        const rotChroma = Array.from({ length: 12 }, (_, i) => chromaLong[(i + root) % 12]);
         const maj = correlateProfile(rotChroma, MAJOR_PROFILE);
         const min = correlateProfile(rotChroma, MINOR_PROFILE);
 
@@ -1101,23 +1264,122 @@
         } else if (min > secondCorr) secondCorr = min;
       }
 
-      if (bestCorr < 0.25) return;
+      if (bestCorr < 0.22) return;
 
       keyVoteBuffer.push(bestCode);
-      if (keyVoteBuffer.length > 26) keyVoteBuffer.shift();
+      if (keyVoteBuffer.length > 20) keyVoteBuffer.shift();
 
       const counts = {};
       keyVoteBuffer.forEach(c => { counts[c] = (counts[c] || 0) + 1; });
       const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
       const stability = top[1] / keyVoteBuffer.length;
-      const conf = Math.min(96, Math.round(stability * 85 + Math.max(0, bestCorr - secondCorr) * 60));
-      state.keyConf = conf;
+      const conf = Math.min(96, Math.round(stability * 78 + Math.max(0, bestCorr - secondCorr) * 90));
+      state.keyConf = Math.max(15, conf);
 
-      if (state.autoLock && keyVoteBuffer.length >= 10 && stability >= 0.48 && top[0] !== state.camelot) {
+      if (state.autoLock && keyVoteBuffer.length >= 4 && stability >= 0.45 && top[0] !== state.camelot) {
         state.camelot = top[0];
         renderAll();
       } else {
         renderHeaderReadouts();
+      }
+    }
+
+    // Optional Real-Time Song Identification via AudD (records a 6s clip from live mic)
+    async function identifySong() {
+      if (isIdentifying) return;
+      hideNotice();
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+        showNotice("Song ID unavailable", "Your browser does not support MediaRecorder audio capture. Open on Chrome (Android) or Safari (iOS) over HTTPS.");
+        return;
+      }
+
+      let tempStream = null;
+      let streamToUse = micStream;
+      try {
+        if (!streamToUse) {
+          tempStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+          });
+          streamToUse = tempStream;
+        }
+
+        isIdentifying = true;
+        els.identifyBtnLabel.textContent = "Listening 6s…";
+        els.identifyBtn.disabled = true;
+
+        const mimeCandidates = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg"];
+        const chosenMime = mimeCandidates.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || "";
+        const recorder = new MediaRecorder(streamToUse, chosenMime ? { mimeType: chosenMime } : undefined);
+        const chunks = [];
+
+        const blob = await new Promise((resolve, reject) => {
+          recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+          recorder.onerror = e => reject(e.error || new Error("Recording failed"));
+          recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || "audio/webm" }));
+          recorder.start();
+          setTimeout(() => { if (recorder.state !== "inactive") recorder.stop(); }, 6000);
+        });
+
+        els.identifyBtnLabel.textContent = "Matching…";
+
+        const savedToken = (localStorage.getItem("cratepulse_audd_token") || "").trim();
+        const formData = new FormData();
+        formData.append("api_token", savedToken || "test");
+        formData.append("file", blob, chosenMime.includes("mp4") ? "sample.m4a" : "sample.webm");
+        formData.append("return", "apple_music,spotify");
+
+        const resp = await fetch("https://api.audd.io/", { method: "POST", body: formData });
+        const json = await resp.json();
+
+        if (json.status === "error") {
+          const errMsg = json.error?.error_message || "Recognition error.";
+          showNotice("Song ID limit / token needed", `${errMsg} Open "Mic & ID Info" below to paste a free AudD API token from dashboard.audd.io.`);
+        } else if (!json.result) {
+          els.identifiedCard.classList.remove("hidden");
+          els.idArtwork.classList.add("hidden");
+          els.idSpotifyLink.classList.add("hidden");
+          els.idAppleLink.classList.add("hidden");
+          els.idStatusLabel.textContent = "No Match Found";
+          els.idTitle.textContent = "Could not identify track";
+          els.idArtist.textContent = "Try moving your phone closer to the speaker during a vocal/chorus.";
+        } else {
+          const r = json.result;
+          els.identifiedCard.classList.remove("hidden");
+          els.idStatusLabel.textContent = "Now Playing (Identified)";
+          els.idTitle.textContent = r.title || "Unknown Title";
+          const year = r.release_date ? r.release_date.slice(0, 4) : "";
+          els.idArtist.textContent = [r.artist, r.album, year].filter(Boolean).join(" · ");
+
+          const art = r.spotify?.album?.images?.[0]?.url || r.apple_music?.artwork?.url?.replace("{w}x{h}", "160x160");
+          if (art) {
+            els.idArtwork.src = art;
+            els.idArtwork.classList.remove("hidden");
+          } else {
+            els.idArtwork.classList.add("hidden");
+          }
+
+          const spUrl = r.spotify?.external_urls?.spotify;
+          if (spUrl) {
+            els.idSpotifyLink.href = spUrl;
+            els.idSpotifyLink.classList.remove("hidden");
+          } else els.idSpotifyLink.classList.add("hidden");
+
+          const apUrl = r.apple_music?.url;
+          if (apUrl) {
+            els.idAppleLink.href = apUrl;
+            els.idAppleLink.classList.remove("hidden");
+          } else els.idAppleLink.classList.add("hidden");
+
+          showToast(`Identified: ${r.artist} — ${r.title}`);
+        }
+      } catch (err) {
+        showNotice("Song ID error", err?.message || "Could not reach recognition service.");
+      } finally {
+        if (tempStream) tempStream.getTracks().forEach(t => t.stop());
+        isIdentifying = false;
+        els.identifyBtnLabel.textContent = "Identify Song";
+        els.identifyBtn.disabled = false;
       }
     }
 
@@ -1669,9 +1931,25 @@
     function bindEvents() {
       els.noticeCloseBtn.addEventListener("click", hideNotice);
       els.micToggleBtn.addEventListener("click", toggleMic);
+      els.identifyBtn.addEventListener("click", identifySong);
+      els.rescanBtn.addEventListener("click", rescanAudio);
+      els.idCloseBtn.addEventListener("click", () => els.identifiedCard.classList.add("hidden"));
       els.demoToggleBtn.addEventListener("click", toggleDemo);
       els.audioMuteBtn.addEventListener("click", toggleDemoMute);
       els.tapTempoBtn.addEventListener("click", handleTapTempo);
+
+      // Load/Save optional AudD API token locally
+      try {
+        els.auddTokenInput.value = localStorage.getItem("cratepulse_audd_token") || "";
+      } catch (_) {}
+      els.saveAuddTokenBtn.addEventListener("click", () => {
+        try {
+          const val = els.auddTokenInput.value.trim();
+          if (val) localStorage.setItem("cratepulse_audd_token", val);
+          else localStorage.removeItem("cratepulse_audd_token");
+          showToast(val ? "AudD token saved on device" : "Cleared token (using trial)");
+        } catch (_) {}
+      });
 
       els.crateQuickBtn.addEventListener("click", () => {
         state.activeTab = "crate";
