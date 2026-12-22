@@ -179,11 +179,15 @@
       <div id="identifiedCard" class="hidden px-3.5 sm:px-5 py-2.5 border-b border-[var(--card-border)] bg-[var(--background)] flex flex-wrap items-center gap-3">
         <img id="idArtwork" src="" alt="" class="hidden w-10 h-10 rounded-lg object-cover border border-[var(--border)] shrink-0" />
         <div class="flex-1 min-w-0">
-          <div class="text-xs text-[var(--muted-foreground)] uppercase tracking-wider font-medium" id="idStatusLabel">Detected Song</div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs text-[var(--muted-foreground)] uppercase tracking-wider font-medium" id="idStatusLabel">Detected Song</span>
+            <span id="idGenrePill" class="hidden px-1.5 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] text-xs font-medium text-[var(--primary)]"></span>
+          </div>
           <div class="text-sm font-semibold truncate" id="idTitle">—</div>
           <div class="text-xs text-[var(--muted-foreground)] truncate" id="idArtist">—</div>
         </div>
         <div class="flex items-center gap-1.5 text-xs shrink-0">
+          <button id="idAllGenresBtn" type="button" class="hidden px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">All Genres</button>
           <a id="idSpotifyLink" href="#" target="_blank" rel="noopener" class="hidden px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">Spotify</a>
           <a id="idAppleLink" href="#" target="_blank" rel="noopener" class="hidden px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">Apple</a>
           <button id="idCloseBtn" type="button" class="px-1.5 py-1 text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-label="Dismiss song">✕</button>
@@ -658,6 +662,8 @@
       idArtwork: $("idArtwork"),
       identifiedCard: $("identifiedCard"),
       idStatusLabel: $("idStatusLabel"),
+      idGenrePill: $("idGenrePill"),
+      idAllGenresBtn: $("idAllGenresBtn"),
       idTitle: $("idTitle"),
       idArtist: $("idArtist"),
       idSpotifyLink: $("idSpotifyLink"),
@@ -763,6 +769,50 @@
       } catch (_) {}
     }
 
+    // Smart genre families so broader Apple Music tags like "Dance" or "Electronic"
+    // automatically match club/house tracks without pulling in unrelated genres.
+    const GENRE_GROUPS = {
+      "group:house": ["House", "Deep House", "Tech House", "Afro House", "Nu-Disco", "Breakbeat / House"],
+      "group:electronic": ["House", "Deep House", "Tech House", "Afro House", "Nu-Disco", "Breakbeat / House", "Melodic Techno", "Techno", "UK Garage", "Drum & Bass"]
+    };
+    let identifiedMatchKey = ""; // lowercase title used to exclude the currently playing song
+
+    function mapDetectedGenre(result) {
+      const title = (result.title || "").toLowerCase();
+      const artist = (result.artist || "").toLowerCase();
+
+      // 1) Exact / fuzzy hit in our own DJ library
+      const libHit = TRACK_LIBRARY.find(t => {
+        const lt = t.title.toLowerCase();
+        const la = t.artist.toLowerCase();
+        return (title.includes(lt) || lt.includes(title)) && title.length > 2 &&
+               (artist.includes(la.split(/[,&]/)[0].trim()) || la.includes(artist.split(/[,&]/)[0].trim()));
+      });
+      if (libHit) return { filter: libHit.genre, label: libHit.genre, libHit };
+
+      // 2) Inspect Apple Music genreNames returned by AudD
+      const rawGenres = (result.apple_music?.genreNames || [])
+        .filter(g => g && g.toLowerCase() !== "music");
+      const joined = rawGenres.join(" ").toLowerCase();
+
+      if (joined.includes("tech house")) return { filter: "Tech House", label: "Tech House" };
+      if (joined.includes("afro") || joined.includes("amapiano")) return { filter: "Afro House", label: "Afro House" };
+      if (joined.includes("deep house")) return { filter: "Deep House", label: "Deep House" };
+      if (joined.includes("melodic techno")) return { filter: "Melodic Techno", label: "Melodic Techno" };
+      if (joined.includes("techno") || joined.includes("trance")) return { filter: "Techno", label: "Techno" };
+      if (joined.includes("drum & bass") || joined.includes("dnb") || joined.includes("jungle")) return { filter: "Drum & Bass", label: "Drum & Bass" };
+      if (joined.includes("uk garage") || joined.includes("garage") || joined.includes("2-step")) return { filter: "UK Garage", label: "UK Garage" };
+      if (joined.includes("disco") || joined.includes("funk")) return { filter: "Nu-Disco", label: "Nu-Disco" };
+      if (joined.includes("hip-hop") || joined.includes("hip hop") || joined.includes("rap") || joined.includes("trap") || joined.includes("r&b")) {
+        return { filter: "Hip-Hop", label: "Hip-Hop" };
+      }
+      if (joined.includes("house")) return { filter: "group:house", label: "House Family" };
+      if (joined.includes("dance") || joined.includes("electronic") || joined.includes("edm") || joined.includes("club")) {
+        return { filter: "group:electronic", label: "Electronic / Club" };
+      }
+      return { filter: "all", label: rawGenres[0] || "" };
+    }
+
     // =========================================================================
     // 6. Initialize Static Controls
     // =========================================================================
@@ -775,7 +825,16 @@
         els.keySelect.appendChild(opt);
       });
 
-      // Genre dropdown
+      // Genre dropdown (includes smart genre families)
+      [
+        { value: "group:house", label: "House Family" },
+        { value: "group:electronic", label: "Electronic / Club" }
+      ].forEach(grp => {
+        const opt = document.createElement("option");
+        opt.value = grp.value;
+        opt.textContent = grp.label;
+        els.genreSelect.appendChild(opt);
+      });
       const genres = [...new Set(TRACK_LIBRARY.map(t => t.genre))].sort();
       genres.forEach(g => {
         const opt = document.createElement("option");
@@ -1345,11 +1404,36 @@
           els.idArtist.textContent = "Try moving your phone closer to the speaker during a vocal/chorus.";
         } else {
           const r = json.result;
+          const mapped = mapDetectedGenre(r);
+          identifiedMatchKey = (r.title || "").toLowerCase();
+
           els.identifiedCard.classList.remove("hidden");
-          els.idStatusLabel.textContent = "Now Playing (Identified)";
+          els.idStatusLabel.textContent = "Now Playing";
           els.idTitle.textContent = r.title || "Unknown Title";
           const year = r.release_date ? r.release_date.slice(0, 4) : "";
           els.idArtist.textContent = [r.artist, r.album, year].filter(Boolean).join(" · ");
+
+          if (mapped.label) {
+            els.idGenrePill.textContent = mapped.label;
+            els.idGenrePill.classList.remove("hidden");
+          } else {
+            els.idGenrePill.classList.add("hidden");
+          }
+
+          if (mapped.filter && mapped.filter !== "all") {
+            state.genreFilter = mapped.filter;
+            els.genreSelect.value = mapped.filter;
+            els.idAllGenresBtn.classList.remove("hidden");
+          } else {
+            els.idAllGenresBtn.classList.add("hidden");
+          }
+
+          if (mapped.libHit && state.autoLock) {
+            state.bpm = mapped.libHit.bpm;
+            state.camelot = mapped.libHit.camelot;
+            state.bpmConf = 100;
+            state.keyConf = 100;
+          }
 
           const art = r.spotify?.album?.images?.[0]?.url || r.apple_music?.artwork?.url?.replace("{w}x{h}", "160x160");
           if (art) {
@@ -1371,7 +1455,12 @@
             els.idAppleLink.classList.remove("hidden");
           } else els.idAppleLink.classList.add("hidden");
 
-          showToast(`Identified: ${r.artist} — ${r.title}`);
+          renderAll();
+          showToast(
+            mapped.filter !== "all"
+              ? `Matched ${mapped.label} · Filtered recommendations`
+              : `Identified: ${r.artist} — ${r.title}`
+          );
         }
       } catch (err) {
         showNotice("Song ID error", err?.message || "Could not reach recognition service.");
@@ -1547,8 +1636,16 @@
         };
       })
       .filter(item => {
+        if (identifiedMatchKey && item.title.toLowerCase() === identifiedMatchKey) return false;
         if (item.effectiveDiff > state.bpmTol) return false;
-        if (state.genreFilter !== "all" && item.genre !== state.genreFilter) return false;
+        if (state.genreFilter !== "all") {
+          const allowed = GENRE_GROUPS[state.genreFilter];
+          if (allowed) {
+            if (!allowed.includes(item.genre)) return false;
+          } else if (item.genre !== state.genreFilter) {
+            return false;
+          }
+        }
         if (state.modeFilter === "same" && item.harmonic.category !== "same") return false;
         if (state.modeFilter === "smooth" && !["same", "smooth"].includes(item.harmonic.category)) return false;
         if (state.modeFilter === "energy" && item.harmonic.category !== "energy") return false;
@@ -1933,7 +2030,18 @@
       els.micToggleBtn.addEventListener("click", toggleMic);
       els.identifyBtn.addEventListener("click", identifySong);
       els.rescanBtn.addEventListener("click", rescanAudio);
-      els.idCloseBtn.addEventListener("click", () => els.identifiedCard.classList.add("hidden"));
+      els.idCloseBtn.addEventListener("click", () => {
+        els.identifiedCard.classList.add("hidden");
+        identifiedMatchKey = "";
+        renderRecommendations();
+      });
+      els.idAllGenresBtn.addEventListener("click", () => {
+        state.genreFilter = "all";
+        els.genreSelect.value = "all";
+        els.idAllGenresBtn.classList.add("hidden");
+        renderRecommendations();
+        showToast("Showing all genres");
+      });
       els.demoToggleBtn.addEventListener("click", toggleDemo);
       els.audioMuteBtn.addEventListener("click", toggleDemoMute);
       els.tapTempoBtn.addEventListener("click", handleTapTempo);
