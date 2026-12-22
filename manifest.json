@@ -1,0 +1,9 @@
+{
+  "name": "CratePulse — Live DJ BPM & Key Assistant",
+  "short_name": "CratePulse",
+  "description": "Listen to live music with your phone microphone, detect BPM and Camelot musical key, and get harmonic DJ track recommendations.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f1115",
+  "theme_color": "#0f1115"
+}

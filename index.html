@@ -1,0 +1,1939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CratePulse — Live DJ BPM, Key & Recommendation Assistant</title>
+  <meta name="description" content="Listen to live music with your phone microphone, detect BPM and Camelot musical key in real time, and get harmonic DJ track recommendations." />
+  <meta name="theme-color" content="#0f1115" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #0f1115;
+      --content: #0f1115;
+      --card: #171a21;
+      --card-border: #252a34;
+      --border: #2d3340;
+      --foreground: #f3f4f6;
+      --muted-foreground: #9ca3af;
+      --placeholder: #6b7280;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --accent: #10b981;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #ef4444;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --background: #f5f6f8;
+        --content: #f5f6f8;
+        --card: #ffffff;
+        --card-border: #e5e7eb;
+        --border: #d1d5db;
+        --foreground: #111827;
+        --muted-foreground: #6b7280;
+        --placeholder: #9ca3af;
+        --primary: #2563eb;
+        --primary-foreground: #ffffff;
+        --accent: #059669;
+        --success: #16a34a;
+        --warning: #d97706;
+        --error: #dc2626;
+      }
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; overflow-x: hidden; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes beatPop {
+      0% { transform: scale(1); }
+      20% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+    .beat-pulse { animation: beatPop 180ms ease-out; }
+    @keyframes liveRing {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.45); opacity: 0; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+    .live-ring::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: currentColor;
+      animation: liveRing 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    input[type="range"] {
+      accent-color: var(--primary);
+    }
+    .wheel-wedge {
+      cursor: pointer;
+      transition: opacity 150ms ease, transform 150ms ease;
+    }
+    .wheel-wedge:hover {
+      opacity: 0.92;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center shrink-0">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M12 3v3"></path>
+            <path d="M16.5 7.5 14.5 9.5"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight leading-tight truncate">CratePulse</h1>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">Live Mic BPM, Key &amp; DJ Transition Guide</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div id="statusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)]">
+          <span id="statusDot" class="relative w-2 h-2 rounded-full bg-[var(--muted-foreground)]"></span>
+          <span id="statusText">Ready</span>
+        </div>
+        <button id="crateQuickBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)] transition-colors">
+          <span>Crate</span>
+          <span id="crateCountBadge" class="px-1.5 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs leading-none tabular-nums">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Permission / Notice Banner (hidden unless needed) -->
+    <div id="noticeBanner" class="hidden rounded-xl border border-[var(--warning)] bg-[var(--card)] px-3.5 py-2.5 text-xs flex items-start gap-2.5">
+      <svg class="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 9v4"></path>
+        <path d="M12 17h.01"></path>
+        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+      </svg>
+      <div class="flex-1 min-w-0 space-y-1">
+        <p id="noticeTitle" class="font-medium text-[var(--foreground)]">Microphone unavailable</p>
+        <p id="noticeBody" class="text-[var(--muted-foreground)] leading-relaxed"></p>
+      </div>
+      <button id="noticeCloseBtn" type="button" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] p-0.5" aria-label="Dismiss notice">✕</button>
+    </div>
+
+    <!-- Main Listening Deck -->
+    <section class="rounded-2xl bg-[var(--card)] border border-[var(--border)] overflow-hidden">
+      <!-- Top Controls Strip -->
+      <div class="px-3.5 sm:px-5 pt-3.5 sm:pt-4 pb-3 flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--card-border)]">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="micToggleBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs sm:text-sm font-semibold shadow-sm hover:opacity-95 active:scale-[0.98] transition">
+            <svg id="micIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" x2="12" y1="19" y2="22"></line>
+            </svg>
+            <span id="micBtnLabel">Listen with Mic</span>
+          </button>
+
+          <button id="demoToggleBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)] active:scale-[0.98] transition">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="6 3 20 12 6 21 6 3"></polygon>
+            </svg>
+            <span id="demoBtnLabel">Demo Track</span>
+          </button>
+
+          <button id="tapTempoBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)] active:scale-[0.96] transition select-none">
+            <span>Tap Tempo</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
+          <button id="audioMuteBtn" type="button" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs hover:border-[var(--primary)] transition" title="Mute or unmute demo synthesizer">
+            <span id="audioMuteLabel">Sound On</span>
+          </button>
+          <span id="demoTrackLabel" class="hidden text-xs truncate max-w-[180px] sm:max-w-none"></span>
+        </div>
+      </div>
+
+      <!-- Visualizer + Live Readouts -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 p-3.5 sm:p-5 items-center">
+        <!-- Readouts -->
+        <div class="md:col-span-5 grid grid-cols-2 gap-3">
+          <!-- BPM Box -->
+          <div class="rounded-xl border border-[var(--card-border)] bg-[var(--background)] p-3 flex flex-col justify-between gap-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-[var(--muted-foreground)] uppercase tracking-wider">BPM</span>
+              <span id="bpmConfText" class="text-xs text-[var(--muted-foreground)] tabular-nums">Manual</span>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="bpmValue" class="text-3xl sm:text-4xl font-bold tracking-tight tabular-nums leading-none">124</span>
+              <span class="text-xs text-[var(--muted-foreground)]">bpm</span>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-[var(--card)] overflow-hidden">
+              <div id="bpmConfBar" class="h-full rounded-full bg-[var(--primary)] transition-all duration-300" style="width: 100%"></div>
+            </div>
+            <div class="flex items-center justify-between gap-1 pt-0.5">
+              <button id="bpmMinusBtn" type="button" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]" aria-label="Decrease BPM">−1</button>
+              <button id="bpmHalfBtn" type="button" class="px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]" title="Halve BPM">½×</button>
+              <button id="bpmDoubleBtn" type="button" class="px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]" title="Double BPM">2×</button>
+              <button id="bpmPlusBtn" type="button" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]" aria-label="Increase BPM">+1</button>
+            </div>
+          </div>
+
+          <!-- Key / Camelot Box -->
+          <div class="rounded-xl border border-[var(--card-border)] bg-[var(--background)] p-3 flex flex-col justify-between gap-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-[var(--muted-foreground)] uppercase tracking-wider">Key</span>
+              <span id="keyConfText" class="text-xs text-[var(--muted-foreground)] tabular-nums">Manual</span>
+            </div>
+            <div class="flex items-baseline gap-2 min-w-0">
+              <span id="camelotValue" class="text-3xl sm:text-4xl font-bold tracking-tight tabular-nums leading-none text-[var(--primary)]">8A</span>
+              <span id="keyNameValue" class="text-xs sm:text-sm font-medium text-[var(--muted-foreground)] truncate">Am</span>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-[var(--card)] overflow-hidden">
+              <div id="keyConfBar" class="h-full rounded-full bg-[var(--success)] transition-all duration-300" style="width: 100%"></div>
+            </div>
+            <div class="flex items-center justify-between gap-1 pt-0.5">
+              <button id="keyPrevBtn" type="button" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]" aria-label="Previous Camelot key">−1</button>
+              <button id="keyModeBtn" type="button" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]" title="Toggle Minor (A) / Major (B)">A↔B</button>
+              <button id="keyNextBtn" type="button" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]" aria-label="Next Camelot key">+1</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Spectrum + Chroma Canvas -->
+        <div class="md:col-span-7 space-y-2.5 min-w-0">
+          <div class="relative rounded-xl border border-[var(--card-border)] bg-[var(--background)] p-2.5 overflow-hidden">
+            <canvas id="visualizer" class="w-full h-24 sm:h-28 block"></canvas>
+            <div class="mt-1.5 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+              <span id="audioMetaText">Tap "Listen with Mic" on your phone near the speaker, or try Demo Track</span>
+              <span id="inputLevelText" class="tabular-nums shrink-0 ml-2">0%</span>
+            </div>
+          </div>
+
+          <!-- 12-note Chromagram Bar -->
+          <div id="chromaStrip" class="grid grid-cols-12 gap-1 text-center" aria-label="Pitch class energy"></div>
+        </div>
+      </div>
+
+      <!-- Quick Manual Lock Row -->
+      <div class="px-3.5 sm:px-5 py-2.5 border-t border-[var(--card-border)] flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+        <label class="flex items-center gap-2 text-[var(--muted-foreground)] flex-1 min-w-[200px]">
+          <span class="shrink-0">BPM</span>
+          <input id="bpmSlider" type="range" min="70" max="176" step="1" value="124" class="w-full" />
+        </label>
+        <label class="flex items-center gap-2 text-[var(--muted-foreground)]">
+          <span class="shrink-0">Key</span>
+          <select id="keySelect" class="rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2 py-1 text-xs"></select>
+        </label>
+        <label class="flex items-center gap-2 text-[var(--muted-foreground)]">
+          <input id="autoLockToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+          <span>Auto-update from audio</span>
+        </label>
+        <button id="diagToggleBtn" type="button" class="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)] transition">
+          <span>Mic Info</span>
+        </button>
+      </div>
+
+      <!-- Collapsible Mic & Browser Diagnostics Panel -->
+      <div id="diagPanel" class="hidden px-3.5 sm:px-5 py-3 border-t border-[var(--card-border)] bg-[var(--background)] text-xs space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold text-[var(--foreground)]">Browser &amp; Microphone Diagnostics</span>
+          <button id="diagRefreshBtn" type="button" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Refresh</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="rounded-lg border border-[var(--card-border)] bg-[var(--card)] p-2">
+            <div class="text-[var(--muted-foreground)]">Browser</div>
+            <div id="diagBrowser" class="font-medium text-[var(--foreground)] mt-0.5 truncate">—</div>
+          </div>
+          <div class="rounded-lg border border-[var(--card-border)] bg-[var(--card)] p-2">
+            <div class="text-[var(--muted-foreground)]">View Mode</div>
+            <div id="diagFrame" class="font-medium text-[var(--foreground)] mt-0.5 truncate">—</div>
+          </div>
+          <div class="rounded-lg border border-[var(--card-border)] bg-[var(--card)] p-2">
+            <div class="text-[var(--muted-foreground)]">Connection</div>
+            <div id="diagSecure" class="font-medium text-[var(--foreground)] mt-0.5 truncate">—</div>
+          </div>
+          <div class="rounded-lg border border-[var(--card-border)] bg-[var(--card)] p-2">
+            <div class="text-[var(--muted-foreground)]">Mic Permission</div>
+            <div id="diagPerm" class="font-medium text-[var(--foreground)] mt-0.5 truncate">—</div>
+          </div>
+        </div>
+        <p id="diagAdvice" class="text-[var(--muted-foreground)] leading-relaxed"></p>
+      </div>
+    </section>
+
+    <!-- Tabs + Collapsible Filter Bar -->
+    <section class="space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap pb-0.5" role="tablist">
+          <button data-tab="matches" type="button" role="tab" class="tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold border transition">
+            DJ Matches <span id="matchCountBadge" class="ml-1 tabular-nums opacity-80">0</span>
+          </button>
+          <button data-tab="wheel" type="button" role="tab" class="tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold border transition">
+            Camelot Wheel
+          </button>
+          <button data-tab="crate" type="button" role="tab" class="tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold border transition">
+            Next Up Crate <span id="crateTabBadge" class="ml-1 tabular-nums opacity-80">0</span>
+          </button>
+        </div>
+
+        <button id="filterToggleBtn" type="button" class="sm:hidden inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] text-xs font-medium shrink-0">
+          <span>Filters</span>
+        </button>
+      </div>
+
+      <!-- Filters Panel (matches tab) -->
+      <div id="filtersBar" class="hidden sm:block rounded-xl bg-[var(--card)] border border-[var(--border)] p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5" id="modeChips">
+            <button data-mode="all" type="button" class="mode-chip px-2.5 py-1 rounded-lg text-xs font-medium border transition">All Matches</button>
+            <button data-mode="smooth" type="button" class="mode-chip px-2.5 py-1 rounded-lg text-xs font-medium border transition">Smooth Blend</button>
+            <button data-mode="energy" type="button" class="mode-chip px-2.5 py-1 rounded-lg text-xs font-medium border transition">Energy Boost</button>
+            <button data-mode="same" type="button" class="mode-chip px-2.5 py-1 rounded-lg text-xs font-medium border transition">Same Key</button>
+          </div>
+          <div class="flex-1"></div>
+          <input id="searchInput" type="search" placeholder="Search artist, track, vibe..." class="w-full sm:w-56 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--muted-foreground)] pt-1 border-t border-[var(--card-border)]">
+          <label class="flex items-center gap-2">
+            <span>Genre</span>
+            <select id="genreSelect" class="rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2 py-1 text-xs">
+              <option value="all">All Genres</option>
+            </select>
+          </label>
+          <label class="flex items-center gap-2">
+            <span>BPM Window</span>
+            <input id="bpmTolSlider" type="range" min="2" max="14" step="1" value="6" class="w-24 sm:w-28" />
+            <span id="bpmTolLabel" class="font-medium text-[var(--foreground)] tabular-nums w-9">±6</span>
+          </label>
+          <label class="flex items-center gap-1.5">
+            <input id="halfDoubleToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>Half/double-time matches</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- TAB: MATCHES -->
+      <div id="tab-matches" class="space-y-3">
+        <!-- Active Context Summary -->
+        <div id="harmonicHintStrip" class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)] px-1"></div>
+
+        <!-- Track Cards Grid -->
+        <div id="matchesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+
+        <!-- Empty State -->
+        <div id="matchesEmpty" class="hidden rounded-2xl border border-[var(--border)] bg-[var(--card)] p-8 text-center space-y-2">
+          <p class="text-sm font-medium">No tracks match the current filters</p>
+          <p class="text-xs text-[var(--muted-foreground)]">Try widening the BPM window, switching to "All Matches", or selecting "All Genres".</p>
+          <button id="resetFiltersBtn" type="button" class="mt-2 px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium">Reset Filters</button>
+        </div>
+
+        <p class="text-xs text-[var(--muted-foreground)] px-1 pt-1">
+          Powered by a built-in curated DJ library and Camelot harmonic compatibility rules (same key, ±1 adjacent, relative major/minor, and energy boosts). Live crowd-play history &amp; song-ID fingerprinting require an external API backend.
+        </p>
+      </div>
+
+      <!-- TAB: CAMELOT WHEEL -->
+      <div id="tab-wheel" class="hidden">
+        <div class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-4 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+          <div class="md:col-span-6 flex justify-center">
+            <div class="w-full max-w-[340px] aspect-square relative">
+              <svg id="camelotSvg" viewBox="0 0 360 360" class="w-full h-full select-none" aria-label="Interactive Camelot Wheel"></svg>
+            </div>
+          </div>
+          <div class="md:col-span-6 space-y-4">
+            <div class="space-y-1">
+              <p class="text-xs uppercase tracking-wider text-[var(--muted-foreground)] font-medium">Selected Key</p>
+              <div class="flex items-baseline gap-2.5">
+                <span id="wheelActiveCode" class="text-3xl font-bold text-[var(--primary)] tabular-nums">8A</span>
+                <span id="wheelActiveName" class="text-lg font-medium">A Minor</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">Tap any wedge on the wheel to lock that key and update your DJ recommendations.</p>
+            </div>
+
+            <div id="wheelRelations" class="grid grid-cols-2 gap-2.5"></div>
+
+            <button id="jumpToMatchesBtn" type="button" class="w-full py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-95 transition">
+              View Matching Tracks for <span id="jumpKeyText">8A</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: CRATE / SETLIST -->
+      <div id="tab-crate" class="hidden space-y-3">
+        <div class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold">Next Up Crate</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Track your harmonic key flow and energy progression across your set.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="copyCrateBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)]">Copy Setlist</button>
+              <button id="clearCrateBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium text-[var(--error)] hover:border-[var(--error)]">Clear</button>
+            </div>
+          </div>
+
+          <div id="crateFlowWrap" class="hidden space-y-2">
+            <p class="text-xs font-medium text-[var(--muted-foreground)]">Key &amp; Energy Flow</p>
+            <div id="crateFlowStrip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+            <div class="rounded-xl border border-[var(--card-border)] bg-[var(--background)] p-2">
+              <canvas id="energyCanvas" class="w-full h-20 block"></canvas>
+            </div>
+          </div>
+
+          <div id="crateList" class="space-y-2"></div>
+
+          <div id="crateEmpty" class="py-8 text-center space-y-1">
+            <p class="text-sm font-medium">Your crate is empty</p>
+            <p class="text-xs text-[var(--muted-foreground)]">Tap "+ Crate" on any recommended track to plan your transitions.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-[var(--card)] border border-[var(--border)] text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    // =========================================================================
+    // 1. Musical Key & Camelot Data
+    // =========================================================================
+    const NOTE_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+
+    // Krumhansl-Schmuckler key profiles (rotated per root note)
+    const MAJOR_PROFILE = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
+    const MINOR_PROFILE = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+
+    // Complete Camelot mapping (1A-12A minor, 1B-12B major)
+    const CAMELOT_KEYS = [
+      { code: "1A",  num: 1,  mode: "A", root: 8,  name: "Ab Minor", short: "Abm" },
+      { code: "2A",  num: 2,  mode: "A", root: 3,  name: "Eb Minor", short: "Ebm" },
+      { code: "3A",  num: 3,  mode: "A", root: 10, name: "Bb Minor", short: "Bbm" },
+      { code: "4A",  num: 4,  mode: "A", root: 5,  name: "F Minor",  short: "Fm" },
+      { code: "5A",  num: 5,  mode: "A", root: 0,  name: "C Minor",  short: "Cm" },
+      { code: "6A",  num: 6,  mode: "A", root: 7,  name: "G Minor",  short: "Gm" },
+      { code: "7A",  num: 7,  mode: "A", root: 2,  name: "D Minor",  short: "Dm" },
+      { code: "8A",  num: 8,  mode: "A", root: 9,  name: "A Minor",  short: "Am" },
+      { code: "9A",  num: 9,  mode: "A", root: 4,  name: "E Minor",  short: "Em" },
+      { code: "10A", num: 10, mode: "A", root: 11, name: "B Minor",  short: "Bm" },
+      { code: "11A", num: 11, mode: "A", root: 6,  name: "F# Minor", short: "F#m" },
+      { code: "12A", num: 12, mode: "A", root: 1,  name: "C# Minor", short: "C#m" },
+      { code: "1B",  num: 1,  mode: "B", root: 11, name: "B Major",  short: "B" },
+      { code: "2B",  num: 2,  mode: "B", root: 6,  name: "F# Major", short: "F#" },
+      { code: "3B",  num: 3,  mode: "B", root: 1,  name: "Db Major", short: "Db" },
+      { code: "4B",  num: 4,  mode: "B", root: 8,  name: "Ab Major", short: "Ab" },
+      { code: "5B",  num: 5,  mode: "B", root: 3,  name: "Eb Major", short: "Eb" },
+      { code: "6B",  num: 6,  mode: "B", root: 10, name: "Bb Major", short: "Bb" },
+      { code: "7B",  num: 7,  mode: "B", root: 5,  name: "F Major",  short: "F" },
+      { code: "8B",  num: 8,  mode: "B", root: 0,  name: "C Major",  short: "C" },
+      { code: "9B",  num: 9,  mode: "B", root: 7,  name: "G Major",  short: "G" },
+      { code: "10B", num: 10, mode: "B", root: 2,  name: "D Major",  short: "D" },
+      { code: "11B", num: 11, mode: "B", root: 9,  name: "A Major",  short: "A" },
+      { code: "12B", num: 12, mode: "B", root: 4,  name: "E Major",  short: "E" }
+    ];
+
+    const CAMELOT_MAP = Object.fromEntries(CAMELOT_KEYS.map(k => [k.code, k]));
+    const mod12 = n => ((n % 12) + 12) % 12;
+    const camelotNum = n => ((n - 1 + 12) % 12) + 1;
+
+    function getCamelotFromRootMode(root, isMajor) {
+      const mode = isMajor ? "B" : "A";
+      return CAMELOT_KEYS.find(k => k.root === root && k.mode === mode);
+    }
+
+    function getHarmonicRelation(fromCode, toCode) {
+      const a = CAMELOT_MAP[fromCode];
+      const b = CAMELOT_MAP[toCode];
+      if (!a || !b) return { score: 0, label: "Clash", category: "other", detail: "Key clash" };
+      if (a.code === b.code) return { score: 100, label: "Same Key", category: "same", detail: "Exact harmonic lock" };
+      const diff = Math.min(Math.abs(a.num - b.num), 12 - Math.abs(a.num - b.num));
+      const step = ((b.num - a.num) + 12) % 12; // 0..11 forward
+
+      if (a.num === b.num && a.mode !== b.mode) {
+        return { score: 92, label: a.mode === "A" ? "Relative Major" : "Relative Minor", category: "smooth", detail: "Mood shift, shared notes" };
+      }
+      if (a.mode === b.mode && diff === 1) {
+        return { score: 94, label: step === 1 ? "Smooth +1" : "Smooth −1", category: "smooth", detail: step === 1 ? "Subtle lift blend" : "Warm cool-down blend" };
+      }
+      if (a.mode === b.mode && step === 2) {
+        return { score: 82, label: "Energy +2", category: "energy", detail: "Whole-step peak lift" };
+      }
+      if (a.mode === b.mode && step === 7) {
+        return { score: 78, label: "Dominant +7", category: "energy", detail: "Hands-up crowd boost" };
+      }
+      if (a.mode !== b.mode && (step === 1 || step === 11)) {
+        return { score: 70, label: "Diagonal Mix", category: "energy", detail: "Energetic mood pivot" };
+      }
+      return { score: 25, label: "Harmonic Jump", category: "clash", detail: "Use percussion/loop mix" };
+    }
+
+    // =========================================================================
+    // 2. Curated DJ Track Library (44 authentic DJ staples across genres)
+    // =========================================================================
+    const TRACK_LIBRARY = [
+      // House / Classic / Vocal House
+      { id: 1, title: "Music Sounds Better With You", artist: "Stardust", bpm: 124, camelot: "8A", genre: "House", energy: 8, cue: "Loop 16-bar intro; swap bass on beat 1 of vocal drop." },
+      { id: 2, title: "Lady (Hear Me Tonight)", artist: "Modjo", bpm: 126, camelot: "9A", genre: "House", energy: 8, cue: "Guitar loop layers cleanly over outgoing hi-hats." },
+      { id: 3, title: "One More Time", artist: "Daft Punk", bpm: 123, camelot: "10B", genre: "House", energy: 9, cue: "Bring in on breakdown; tease horn stab before drop." },
+      { id: 4, title: "Show Me Love", artist: "Robin S", bpm: 120, camelot: "9A", genre: "House", energy: 9, cue: "Organ riff cuts through; high-pass outgoing track gradually." },
+      { id: 5, title: "Gypsy Woman (She's Homeless)", artist: "Crystal Waters", bpm: 120, camelot: "8A", genre: "House", energy: 7, cue: "Extended drum intro makes phrase alignment effortless." },
+      { id: 6, title: "At Night", artist: "Shakedown", bpm: 127, camelot: "11A", genre: "House", energy: 8, cue: "Funky synth stab pairs with techy drums." },
+      { id: 7, title: "Right Here, Right Now", artist: "Fatboy Slim", bpm: 125, camelot: "7A", genre: "House", energy: 9, cue: "Build tension with string swell during outgoing 32-bar outro." },
+      { id: 8, title: "Cola", artist: "CamelPhat & Elderbrook", bpm: 122, camelot: "8A", genre: "Deep House", energy: 7, cue: "Keep low-end clean; swap kicks at the 2nd vocal phrase." },
+      { id: 9, title: "Pieces of Me", artist: "RÜFÜS DU SOL", bpm: 122, camelot: "5A", genre: "Deep House", energy: 6, cue: "Atmospheric intro blends over rolling minimal grooves." },
+      { id: 10, title: "Innerbloom (Radio Edit)", artist: "RÜFÜS DU SOL", bpm: 122, camelot: "8B", genre: "Deep House", energy: 6, cue: "Emotional reset moment; fade gently on reverb tail." },
+      { id: 11, title: "Glue", artist: "Bicep", bpm: 130, camelot: "7A", genre: "Breakbeat / House", energy: 8, cue: "Drop breakbeat after a 4-bar snare roll out of 4/4 house." },
+      { id: 12, title: "Apricots", artist: "Bicep", bpm: 128, camelot: "8A", genre: "House", energy: 7, cue: "Warm vocal chop floats effortlessly over deep kicks." },
+
+      // Tech House
+      { id: 13, title: "Losing It", artist: "Fisher", bpm: 125, camelot: "7A", genre: "Tech House", energy: 9, cue: "Tease siren riser on outgoing breakdown, slam bassline on 1." },
+      { id: 14, title: "Take It", artist: "Dom Dolla", bpm: 123, camelot: "8A", genre: "Tech House", energy: 8, cue: "Punchy sub works great with a quick 8-bar bass swap." },
+      { id: 15, title: "Rhyme Dust", artist: "MK & Dom Dolla", bpm: 128, camelot: "9A", genre: "Tech House", energy: 9, cue: "Layer piano stabs over outgoing hats 16 bars before chorus." },
+      { id: 16, title: "San Frandisco", artist: "Dom Dolla", bpm: 124, camelot: "6A", genre: "Tech House", energy: 8, cue: "Use filtered intro loop to bridge from disco or classic house." },
+      { id: 17, title: "Drinkee", artist: "Sofi Tukker", bpm: 126, camelot: "9A", genre: "Tech House", energy: 8, cue: "Guitar pluck pairs tightly with percussive drum loops." },
+      { id: 18, title: "Drugs From Amsterdam", artist: "Mau P", bpm: 128, camelot: "8A", genre: "Tech House", energy: 10, cue: "Cut outgoing track on the spoken vocal line for peak impact." },
+      { id: 19, title: "Push Up", artist: "Creeds", bpm: 134, camelot: "7A", genre: "Tech House", energy: 10, cue: "Pitch up steadily from 128–132 or drop straight on snare build." },
+      { id: 20, title: "Ferrari", artist: "James Hype & Miggy Dela Rosa", bpm: 125, camelot: "10A", genre: "Tech House", energy: 8, cue: "Vocal acapella rides smoothly over rolling tech percussion." },
+      { id: 21, title: "Baddest Behaviour", artist: "Chris Lake", bpm: 126, camelot: "4A", genre: "Tech House", energy: 9, cue: "Minimal drum intro keeps groove locked during transition." },
+      { id: 22, title: "Turn On The Lights again..", artist: "Fred again.. & Swedish House Mafia", bpm: 132, camelot: "10A", genre: "Tech House", energy: 9, cue: "Mix in over melodic techno arps; swap kick on drop." },
+
+      // Afro House & Nu-Disco
+      { id: 23, title: "Move", artist: "Adam Port, Stryv & Keinemusik", bpm: 120, camelot: "8A", genre: "Afro House", energy: 7, cue: "Shaker pattern glues seamlessly with warm deep house." },
+      { id: 24, title: "Water (Afro Edit)", artist: "Tyla", bpm: 117, camelot: "7A", genre: "Afro House", energy: 7, cue: "Drop smoothly from 120 BPM using a subtle tempo ride." },
+      { id: 25, title: "Jerusalema", artist: "Master KG", bpm: 124, camelot: "9B", genre: "Afro House", energy: 8, cue: "Great sunny uplift; let percussion ride full 16 bars." },
+      { id: 26, title: "Temptation (Remix)", artist: "Black Coffee", bpm: 120, camelot: "6A", genre: "Afro House", energy: 6, cue: "Long hypnotic blend; roll off lows on outgoing track." },
+      { id: 27, title: "Get Lucky", artist: "Daft Punk", bpm: 116, camelot: "11A", genre: "Nu-Disco", energy: 7, cue: "Tight live hi-hats blend cleanly into house at +3–4% pitch." },
+      { id: 28, title: "Lost In Music (Dimitri Remix)", artist: "Sister Sledge", bpm: 121, camelot: "8B", genre: "Nu-Disco", energy: 8, cue: "Crowd sing-along pivot; cut hard on chorus clap." },
+      { id: 29, title: "Don't Start Now", artist: "Dua Lipa", bpm: 124, camelot: "10A", genre: "Nu-Disco", energy: 8, cue: "Bassline drop locks right onto 124 BPM house sets." },
+
+      // Melodic Techno / Techno
+      { id: 30, title: "Opus", artist: "Eric Prydz", bpm: 126, camelot: "11A", genre: "Melodic Techno", energy: 9, cue: "Save for peak or closing; bring in low-pass filtered synth pulse." },
+      { id: 31, title: "Consciousness", artist: "Anyma & Chris Avantgarde", bpm: 125, camelot: "4A", genre: "Melodic Techno", energy: 9, cue: "Dramatic vocal intro; fade previous track's reverb out." },
+      { id: 32, title: "Age of Love (Charlotte de Witte Remix)", artist: "The Age Of Love", bpm: 130, camelot: "5A", genre: "Techno", energy: 10, cue: "Acid riff cuts cleanly—swap bass at bar 33." },
+      { id: 33, title: "Universal Nation", artist: "Push", bpm: 136, camelot: "8A", genre: "Techno", energy: 10, cue: "Classic trance-techno anthem; mix using long 32-bar EQ blend." },
+      { id: 34, title: "Your Mind", artist: "Adam Beyer & Bart Skils", bpm: 128, camelot: "3A", genre: "Techno", energy: 9, cue: "Loop tight percussive intro before dropping the spoken hook." },
+
+      // UK Garage & Drum & Bass
+      { id: 35, title: "Baddadan", artist: "Chase & Status & Bou", bpm: 174, camelot: "8A", genre: "Drum & Bass", energy: 10, cue: "Double-time compatible with 87 BPM hip-hop tracks!" },
+      { id: 36, title: "Tour", artist: "Macky Gee", bpm: 175, camelot: "7A", genre: "Drum & Bass", energy: 10, cue: "Mix drum intro over half-time trap or hip-hop snare." },
+      { id: 37, title: "Afterglow", artist: "Wilkinson", bpm: 174, camelot: "9B", genre: "Drum & Bass", energy: 9, cue: "Lush vocal intro; great bridge from melodic pop." },
+      { id: 38, title: "Flowers", artist: "Sweet Female Attitude", bpm: 134, camelot: "9A", genre: "UK Garage", energy: 8, cue: "2-step shuffle lifts energy right out of 130 BPM house." },
+      { id: 39, title: "Re-Rewind", artist: "Artful Dodger", bpm: 132, camelot: "6A", genre: "UK Garage", energy: 8, cue: "Sync first clap on beat 2 for tight swing transition." },
+
+      // Hip-Hop / Open Format
+      { id: 40, title: "In Da Club", artist: "50 Cent", bpm: 90, camelot: "11A", genre: "Hip-Hop", energy: 8, cue: "Iconic 4-bar string intro; drop straight on beat 1." },
+      { id: 41, title: "Still D.R.E.", artist: "Dr. Dre", bpm: 93, camelot: "8A", genre: "Hip-Hop", energy: 8, cue: "Piano loop cuts through anything; great scratch-in." },
+      { id: 42, title: "Yeah!", artist: "Usher", bpm: 105, camelot: "6A", genre: "Hip-Hop", energy: 9, cue: "Synths lock tightly with mid-tempo moombahton/open format." },
+      { id: 43, title: "Nuthin' But A 'G' Thang", artist: "Dr. Dre", bpm: 95, camelot: "9A", genre: "Hip-Hop", energy: 7, cue: "Smooth West Coast bounce; blend on hi-hat pocket." },
+      { id: 44, title: "Delilah (pull me out of this)", artist: "Fred again..", bpm: 134, camelot: "12B", genre: "UK Garage", energy: 9, cue: "Emotional vocal swell bridges house into peak UKG." }
+    ];
+
+    const DEMO_PRESETS = [
+      { label: "House Groove · 124 BPM · 8A (Am)", bpm: 124, camelot: "8A" },
+      { label: "Tech House Peak · 128 BPM · 9A (Em)", bpm: 128, camelot: "9A" },
+      { label: "Afro Sunset · 120 BPM · 7A (Dm)", bpm: 120, camelot: "7A" },
+      { label: "Hip-Hop Classic · 92 BPM · 8A (Am)", bpm: 92, camelot: "8A" }
+    ];
+
+    // =========================================================================
+    // 3. App State
+    // =========================================================================
+    const state = {
+      bpm: 124,
+      camelot: "8A",
+      bpmConf: 100,
+      keyConf: 100,
+      sourceMode: "manual", // "manual" | "mic" | "demo"
+      autoLock: true,
+      activeTab: "matches",
+      modeFilter: "all", // all | smooth | energy | same
+      genreFilter: "all",
+      bpmTol: 6,
+      allowHalfDouble: true,
+      search: "",
+      crate: [],
+      demoIndex: 0,
+      demoMuted: false,
+      audioLevel: 0,
+      chroma: new Array(12).fill(0),
+      lastBeatTime: 0,
+      tapTimes: []
+    };
+
+    // Audio handles
+    let audioCtx = null;
+    let analyser = null;
+    let micStream = null;
+    let sourceNode = null;
+    let freqData = null;
+    let timeData = null;
+    let rafId = null;
+    let demoTimer = null;
+    let demoGain = null;
+    let demoStep = 0;
+
+    // Beat detection buffers
+    let lowEnergyHistory = [];
+    let onsetTimes = [];
+    let lastOnsetTime = 0;
+    let chromaSmooth = new Array(12).fill(0);
+    let keyVoteBuffer = [];
+
+    // =========================================================================
+    // 4. DOM References
+    // =========================================================================
+    const $ = id => document.getElementById(id);
+    const els = {
+      statusBadge: $("statusBadge"),
+      statusDot: $("statusDot"),
+      statusText: $("statusText"),
+      crateQuickBtn: $("crateQuickBtn"),
+      crateCountBadge: $("crateCountBadge"),
+      crateTabBadge: $("crateTabBadge"),
+      matchCountBadge: $("matchCountBadge"),
+      noticeBanner: $("noticeBanner"),
+      noticeTitle: $("noticeTitle"),
+      noticeBody: $("noticeBody"),
+      noticeCloseBtn: $("noticeCloseBtn"),
+      micToggleBtn: $("micToggleBtn"),
+      micBtnLabel: $("micBtnLabel"),
+      demoToggleBtn: $("demoToggleBtn"),
+      demoBtnLabel: $("demoBtnLabel"),
+      tapTempoBtn: $("tapTempoBtn"),
+      audioMuteBtn: $("audioMuteBtn"),
+      audioMuteLabel: $("audioMuteLabel"),
+      demoTrackLabel: $("demoTrackLabel"),
+      bpmValue: $("bpmValue"),
+      bpmConfText: $("bpmConfText"),
+      bpmConfBar: $("bpmConfBar"),
+      bpmMinusBtn: $("bpmMinusBtn"),
+      bpmHalfBtn: $("bpmHalfBtn"),
+      bpmDoubleBtn: $("bpmDoubleBtn"),
+      bpmPlusBtn: $("bpmPlusBtn"),
+      camelotValue: $("camelotValue"),
+      keyNameValue: $("keyNameValue"),
+      keyConfText: $("keyConfText"),
+      keyConfBar: $("keyConfBar"),
+      keyPrevBtn: $("keyPrevBtn"),
+      keyModeBtn: $("keyModeBtn"),
+      keyNextBtn: $("keyNextBtn"),
+      visualizer: $("visualizer"),
+      audioMetaText: $("audioMetaText"),
+      inputLevelText: $("inputLevelText"),
+      chromaStrip: $("chromaStrip"),
+      bpmSlider: $("bpmSlider"),
+      keySelect: $("keySelect"),
+      autoLockToggle: $("autoLockToggle"),
+      filterToggleBtn: $("filterToggleBtn"),
+      filtersBar: $("filtersBar"),
+      searchInput: $("searchInput"),
+      genreSelect: $("genreSelect"),
+      bpmTolSlider: $("bpmTolSlider"),
+      bpmTolLabel: $("bpmTolLabel"),
+      halfDoubleToggle: $("halfDoubleToggle"),
+      harmonicHintStrip: $("harmonicHintStrip"),
+      matchesGrid: $("matchesGrid"),
+      matchesEmpty: $("matchesEmpty"),
+      resetFiltersBtn: $("resetFiltersBtn"),
+      camelotSvg: $("camelotSvg"),
+      wheelActiveCode: $("wheelActiveCode"),
+      wheelActiveName: $("wheelActiveName"),
+      wheelRelations: $("wheelRelations"),
+      jumpToMatchesBtn: $("jumpToMatchesBtn"),
+      jumpKeyText: $("jumpKeyText"),
+      crateFlowWrap: $("crateFlowWrap"),
+      crateFlowStrip: $("crateFlowStrip"),
+      energyCanvas: $("energyCanvas"),
+      crateList: $("crateList"),
+      crateEmpty: $("crateEmpty"),
+      copyCrateBtn: $("copyCrateBtn"),
+      clearCrateBtn: $("clearCrateBtn"),
+      toast: $("toast")
+    };
+
+    // =========================================================================
+    // 5. Theme Helper & Utilities
+    // =========================================================================
+    function cssVar(name, fallback) {
+      const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return val || fallback;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.style.opacity = "1";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { els.toast.style.opacity = "0"; }, 2200);
+    }
+
+    function showNotice(title, body) {
+      els.noticeTitle.textContent = title;
+      els.noticeBody.textContent = body;
+      els.noticeBanner.classList.remove("hidden");
+    }
+
+    function hideNotice() {
+      els.noticeBanner.classList.add("hidden");
+    }
+
+    function loadCrate() {
+      try {
+        const raw = localStorage.getItem("cratepulse_crate_v1");
+        if (raw) {
+          const ids = JSON.parse(raw);
+          if (Array.isArray(ids)) {
+            state.crate = ids.filter(id => TRACK_LIBRARY.some(t => t.id === id));
+          }
+        }
+      } catch (_) {}
+    }
+
+    function saveCrate() {
+      try {
+        localStorage.setItem("cratepulse_crate_v1", JSON.stringify(state.crate));
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 6. Initialize Static Controls
+    // =========================================================================
+    function initControls() {
+      // Key select dropdown
+      CAMELOT_KEYS.forEach(k => {
+        const opt = document.createElement("option");
+        opt.value = k.code;
+        opt.textContent = `${k.code} · ${k.name}`;
+        els.keySelect.appendChild(opt);
+      });
+
+      // Genre dropdown
+      const genres = [...new Set(TRACK_LIBRARY.map(t => t.genre))].sort();
+      genres.forEach(g => {
+        const opt = document.createElement("option");
+        opt.value = g;
+        opt.textContent = g;
+        els.genreSelect.appendChild(opt);
+      });
+
+      // Chroma strip
+      els.chromaStrip.innerHTML = NOTE_NAMES.map((n, idx) => `
+        <div class="rounded-lg bg-[var(--background)] border border-[var(--card-border)] py-1 px-0.5 flex flex-col items-center gap-1">
+          <div class="w-full h-5 flex items-end justify-center px-0.5">
+            <div id="chromaBar-${idx}" class="w-full rounded-sm bg-[var(--primary)] transition-all duration-100" style="height: 15%; opacity: 0.35"></div>
+          </div>
+          <span class="text-xs leading-none text-[var(--muted-foreground)]">${n}</span>
+        </div>
+      `).join("");
+
+      loadCrate();
+      bindEvents();
+      renderAll();
+      startVisualLoop();
+    }
+
+    // =========================================================================
+    // 7. Web Audio API: Microphone Listening & Real-Time DSP
+    // =========================================================================
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) throw new Error("Web Audio API is not supported in this browser.");
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function stopAllAudio() {
+      if (demoTimer) {
+        clearInterval(demoTimer);
+        demoTimer = null;
+      }
+      if (demoGain) {
+        try { demoGain.disconnect(); } catch (_) {}
+        demoGain = null;
+      }
+      if (sourceNode) {
+        try { sourceNode.disconnect(); } catch (_) {}
+        sourceNode = null;
+      }
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+      }
+      analyser = null;
+      state.sourceMode = "manual";
+      state.audioLevel = 0;
+      lowEnergyHistory = [];
+      onsetTimes = [];
+      keyVoteBuffer = [];
+      updateAudioUI();
+    }
+
+    async function toggleMic() {
+      if (state.sourceMode === "mic") {
+        stopAllAudio();
+        showToast("Microphone stopped");
+        return;
+      }
+
+      stopAllAudio();
+      hideNotice();
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showNotice(
+          "Microphone access isn't available in this view",
+          "Your browser or embedded preview blocks direct microphone capture. Open this page in Safari/Chrome on your phone over HTTPS, or click \"Demo Track\" / \"Tap Tempo\" to test the DJ recommender right now."
+        );
+        return;
+      }
+
+      try {
+        const ctx = ensureAudioContext();
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        });
+        sourceNode = ctx.createMediaStreamSource(micStream);
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 4096;
+        analyser.smoothingTimeConstant = 0.72;
+        sourceNode.connect(analyser);
+
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        timeData = new Uint8Array(analyser.fftSize);
+        state.sourceMode = "mic";
+        state.bpmConf = 0;
+        state.keyConf = 0;
+        chromaSmooth.fill(0);
+        updateAudioUI();
+        showToast("Listening to microphone…");
+      } catch (err) {
+        const msg = err && err.name === "NotAllowedError"
+          ? "Microphone permission was denied. Allow mic access in your phone browser settings and try again, or use Demo Track / Tap Tempo."
+          : "Could not start the microphone (" + (err?.message || "device unavailable") + "). Use Demo Track or manual BPM/key controls to keep mixing.";
+        showNotice("Could not open microphone", msg);
+        stopAllAudio();
+      }
+    }
+
+    // Demo Synthesizer: plays real 4/4 kick + chord pad so live DSP runs too
+    function toggleDemo() {
+      if (state.sourceMode === "demo") {
+        // Cycle to next preset if still playing, or stop
+        stopAllAudio();
+        showToast("Demo track stopped");
+        return;
+      }
+
+      stopAllAudio();
+      hideNotice();
+
+      try {
+        const ctx = ensureAudioContext();
+        const preset = DEMO_PRESETS[state.demoIndex % DEMO_PRESETS.length];
+        state.demoIndex++;
+
+        demoGain = ctx.createGain();
+        demoGain.gain.value = state.demoMuted ? 0 : 0.28;
+
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 4096;
+        analyser.smoothingTimeConstant = 0.72;
+
+        demoGain.connect(analyser);
+        analyser.connect(ctx.destination);
+
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        timeData = new Uint8Array(analyser.fftSize);
+
+        state.sourceMode = "demo";
+        state.bpm = preset.bpm;
+        state.camelot = preset.camelot;
+        state.bpmConf = 96;
+        state.keyConf = 94;
+        demoStep = 0;
+
+        const keyInfo = CAMELOT_MAP[preset.camelot];
+        const rootMidi = 48 + keyInfo.root; // C3..B3
+        const chordOffsets = keyInfo.mode === "A" ? [0, 3, 7, 10] : [0, 4, 7, 11];
+        const midiToFreq = m => 440 * Math.pow(2, (m - 69) / 12);
+
+        const beatMs = (60 / preset.bpm) * 1000;
+        const scheduleHit = () => {
+          if (state.sourceMode !== "demo" || !audioCtx || !demoGain) return;
+          const now = audioCtx.currentTime;
+
+          // Kick drum
+          const osc = audioCtx.createOscillator();
+          const env = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(145, now);
+          osc.frequency.exponentialRampToValueAtTime(46, now + 0.14);
+          env.gain.setValueAtTime(0.9, now);
+          env.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          osc.connect(env);
+          env.connect(demoGain);
+          osc.start(now);
+          osc.stop(now + 0.28);
+
+          // Chord pad stab on beat 1 & 3
+          if (demoStep % 2 === 0) {
+            chordOffsets.forEach(off => {
+              const cOsc = audioCtx.createOscillator();
+              const cEnv = audioCtx.createGain();
+              const filter = audioCtx.createBiquadFilter();
+              filter.type = "lowpass";
+              filter.frequency.value = 1100;
+              cOsc.type = "sawtooth";
+              cOsc.frequency.value = midiToFreq(rootMidi + off + (demoStep % 4 === 0 ? 0 : 12));
+              cEnv.gain.setValueAtTime(0.001, now);
+              cEnv.gain.linearRampToValueAtTime(0.08, now + 0.03);
+              cEnv.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+              cOsc.connect(filter);
+              filter.connect(cEnv);
+              cEnv.connect(demoGain);
+              cOsc.start(now);
+              cOsc.stop(now + 0.48);
+            });
+          }
+
+          triggerBeatPulse();
+          demoStep++;
+        };
+
+        scheduleHit();
+        demoTimer = setInterval(scheduleHit, beatMs);
+        els.demoTrackLabel.textContent = preset.label;
+        updateAudioUI();
+        renderAll();
+        showToast("Playing demo: " + preset.label);
+      } catch (err) {
+        showNotice("Audio engine unavailable", err.message || "Unable to start demo synthesizer.");
+      }
+    }
+
+    function toggleDemoMute() {
+      state.demoMuted = !state.demoMuted;
+      if (demoGain && audioCtx) {
+        demoGain.gain.setValueAtTime(state.demoMuted ? 0 : 0.28, audioCtx.currentTime);
+      }
+      els.audioMuteLabel.textContent = state.demoMuted ? "Muted" : "Sound On";
+    }
+
+    function triggerBeatPulse() {
+      state.lastBeatTime = performance.now();
+      els.bpmValue.classList.remove("beat-pulse");
+      void els.bpmValue.offsetWidth;
+      els.bpmValue.classList.add("beat-pulse");
+    }
+
+    // Real-time DSP analysis step (runs on animation frame when analyser active)
+    function analyzeLiveAudio(nowMs) {
+      if (!analyser || !freqData || !timeData) return;
+
+      analyser.getByteFrequencyData(freqData);
+      analyser.getByteTimeDomainData(timeData);
+
+      // RMS Input level
+      let sumSq = 0;
+      for (let i = 0; i < timeData.length; i++) {
+        const v = (timeData[i] - 128) / 128;
+        sumSq += v * v;
+      }
+      const rms = Math.sqrt(sumSq / timeData.length);
+      state.audioLevel = Math.min(100, Math.round(rms * 280));
+      els.inputLevelText.textContent = state.audioLevel + "%";
+
+      // 1) Low-frequency energy for beat onset detection (approx 45–160 Hz)
+      const sampleRate = audioCtx ? audioCtx.sampleRate : 44100;
+      const binHz = sampleRate / analyser.fftSize;
+      const minKickBin = Math.max(1, Math.floor(45 / binHz));
+      const maxKickBin = Math.min(freqData.length - 1, Math.ceil(160 / binHz));
+
+      let kickEnergy = 0;
+      for (let b = minKickBin; b <= maxKickBin; b++) {
+        kickEnergy += freqData[b];
+      }
+      kickEnergy /= (maxKickBin - minKickBin + 1);
+
+      if (state.sourceMode === "mic") {
+        lowEnergyHistory.push(kickEnergy);
+        if (lowEnergyHistory.length > 48) lowEnergyHistory.shift();
+
+        if (lowEnergyHistory.length >= 16) {
+          const avg = lowEnergyHistory.reduce((a, b) => a + b, 0) / lowEnergyHistory.length;
+          const variance = lowEnergyHistory.reduce((a, b) => a + Math.pow(b - avg, 2), 0) / lowEnergyHistory.length;
+          const std = Math.sqrt(variance);
+          const threshold = Math.max(avg + Math.max(std * 1.35, 16), 38);
+
+          if (kickEnergy > threshold && nowMs - lastOnsetTime > 260) {
+            lastOnsetTime = nowMs;
+            onsetTimes.push(nowMs);
+            if (onsetTimes.length > 18) onsetTimes.shift();
+            triggerBeatPulse();
+            estimateBpmFromOnsets();
+          }
+        }
+      }
+
+      // 2) Chromagram extraction (80 Hz – 1800 Hz mapped to 12 pitch classes)
+      const rawChroma = new Array(12).fill(0);
+      const minKeyBin = Math.max(2, Math.floor(80 / binHz));
+      const maxKeyBin = Math.min(freqData.length - 1, Math.ceil(1800 / binHz));
+
+      for (let b = minKeyBin; b <= maxKeyBin; b++) {
+        const mag = freqData[b] / 255;
+        if (mag < 0.08) continue;
+        const freq = b * binHz;
+        const midi = 69 + 12 * Math.log2(freq / 440);
+        const pitchClass = ((Math.round(midi) % 12) + 12) % 12;
+        rawChroma[pitchClass] += mag * mag;
+      }
+
+      const maxChroma = Math.max(...rawChroma, 0.0001);
+      for (let i = 0; i < 12; i++) {
+        const norm = rawChroma[i] / maxChroma;
+        chromaSmooth[i] = chromaSmooth[i] * 0.86 + norm * 0.14;
+        state.chroma[i] = chromaSmooth[i];
+      }
+
+      if (state.sourceMode === "mic" && state.audioLevel > 4) {
+        estimateKeyFromChroma();
+      }
+    }
+
+    function estimateBpmFromOnsets() {
+      if (onsetTimes.length < 4) return;
+      const intervals = [];
+      for (let i = 1; i < onsetTimes.length; i++) {
+        const dt = onsetTimes[i] - onsetTimes[i - 1];
+        if (dt >= 270 && dt <= 1500) intervals.push(dt);
+      }
+      if (intervals.length < 3) return;
+
+      // Convert intervals to folded DJ BPM (76–162)
+      const votes = {};
+      intervals.forEach(dt => {
+        let bpm = 60000 / dt;
+        while (bpm < 76) bpm *= 2;
+        while (bpm > 162) bpm /= 2;
+        const bucket = Math.round(bpm);
+        votes[bucket] = (votes[bucket] || 0) + 1;
+        votes[bucket - 1] = (votes[bucket - 1] || 0) + 0.5;
+        votes[bucket + 1] = (votes[bucket + 1] || 0) + 0.5;
+      });
+
+      let bestBpm = state.bpm;
+      let bestScore = -1;
+      let totalScore = 0;
+      Object.entries(votes).forEach(([k, v]) => {
+        totalScore += v;
+        if (v > bestScore) {
+          bestScore = v;
+          bestBpm = parseInt(k, 10);
+        }
+      });
+
+      const conf = Math.min(98, Math.round((bestScore / Math.max(intervals.length, 1)) * 68));
+      state.bpmConf = Math.max(20, conf);
+
+      if (state.autoLock && conf >= 45 && bestBpm !== state.bpm) {
+        state.bpm = bestBpm;
+        els.bpmSlider.value = String(bestBpm);
+        renderRecommendations();
+        renderHeaderReadouts();
+      } else {
+        renderHeaderReadouts();
+      }
+    }
+
+    function correlateProfile(chroma, profile) {
+      let meanC = 0, meanP = 0;
+      for (let i = 0; i < 12; i++) { meanC += chroma[i]; meanP += profile[i]; }
+      meanC /= 12; meanP /= 12;
+      let num = 0, denC = 0, denP = 0;
+      for (let i = 0; i < 12; i++) {
+        const dc = chroma[i] - meanC;
+        const dp = profile[i] - meanP;
+        num += dc * dp;
+        denC += dc * dc;
+        denP += dp * dp;
+      }
+      return num / (Math.sqrt(denC * denP) || 1);
+    }
+
+    function estimateKeyFromChroma() {
+      let bestCode = state.camelot;
+      let bestCorr = -Infinity;
+      let secondCorr = -Infinity;
+
+      for (let root = 0; root < 12; root++) {
+        const rotChroma = Array.from({ length: 12 }, (_, i) => chromaSmooth[(i + root) % 12]);
+        const maj = correlateProfile(rotChroma, MAJOR_PROFILE);
+        const min = correlateProfile(rotChroma, MINOR_PROFILE);
+
+        if (maj > bestCorr) {
+          secondCorr = bestCorr; bestCorr = maj;
+          bestCode = getCamelotFromRootMode(root, true).code;
+        } else if (maj > secondCorr) secondCorr = maj;
+
+        if (min > bestCorr) {
+          secondCorr = bestCorr; bestCorr = min;
+          bestCode = getCamelotFromRootMode(root, false).code;
+        } else if (min > secondCorr) secondCorr = min;
+      }
+
+      if (bestCorr < 0.25) return;
+
+      keyVoteBuffer.push(bestCode);
+      if (keyVoteBuffer.length > 26) keyVoteBuffer.shift();
+
+      const counts = {};
+      keyVoteBuffer.forEach(c => { counts[c] = (counts[c] || 0) + 1; });
+      const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+      const stability = top[1] / keyVoteBuffer.length;
+      const conf = Math.min(96, Math.round(stability * 85 + Math.max(0, bestCorr - secondCorr) * 60));
+      state.keyConf = conf;
+
+      if (state.autoLock && keyVoteBuffer.length >= 10 && stability >= 0.48 && top[0] !== state.camelot) {
+        state.camelot = top[0];
+        renderAll();
+      } else {
+        renderHeaderReadouts();
+      }
+    }
+
+    // Tap Tempo
+    function handleTapTempo() {
+      const now = performance.now();
+      if (state.tapTimes.length > 0 && now - state.tapTimes[state.tapTimes.length - 1] > 2000) {
+        state.tapTimes = [];
+      }
+      state.tapTimes.push(now);
+      if (state.tapTimes.length > 6) state.tapTimes.shift();
+
+      triggerBeatPulse();
+
+      if (state.tapTimes.length >= 2) {
+        let sum = 0;
+        for (let i = 1; i < state.tapTimes.length; i++) sum += state.tapTimes[i] - state.tapTimes[i - 1];
+        const avgMs = sum / (state.tapTimes.length - 1);
+        const bpm = Math.max(70, Math.min(176, Math.round(60000 / avgMs)));
+        state.bpm = bpm;
+        state.bpmConf = 100;
+        if (state.sourceMode !== "demo") {
+          els.bpmConfText.textContent = "Tapped";
+        }
+        renderAll();
+      }
+    }
+
+    // =========================================================================
+    // 8. Canvas Visualizer & Chroma Bars
+    // =========================================================================
+    function resizeCanvasDpr(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return null;
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.round(rect.width * dpr);
+      const h = Math.round(rect.height * dpr);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, width: rect.width, height: rect.height };
+    }
+
+    function drawVisualizer(nowMs) {
+      const info = resizeCanvasDpr(els.visualizer);
+      if (!info) return;
+      const { ctx, width, height } = info;
+      ctx.clearRect(0, 0, width, height);
+
+      const primary = cssVar("--primary", "#3b82f6");
+      const accent = cssVar("--accent", "#10b981");
+      const muted = cssVar("--muted-foreground", "#888");
+
+      const barCount = 42;
+      const gap = 3;
+      const barW = Math.max(2, (width - gap * (barCount - 1)) / barCount);
+
+      // Gentle phase pulse in idle/manual mode
+      const beatMs = 60000 / Math.max(60, state.bpm);
+      const phase = ((nowMs % beatMs) / beatMs);
+      const pulseEnv = Math.exp(-phase * 5);
+
+      for (let i = 0; i < barCount; i++) {
+        let val = 0.08;
+        if (analyser && freqData && (state.sourceMode === "mic" || state.sourceMode === "demo")) {
+          const idx = Math.floor(Math.pow(i / barCount, 1.55) * (freqData.length * 0.35));
+          val = Math.max(0.06, freqData[idx] / 255);
+        } else {
+          // Subtle musical idle motion synced to current BPM
+          const wave = Math.sin(nowMs * 0.004 + i * 0.42) * 0.5 + 0.5;
+          const bassBoost = i < 10 ? pulseEnv * 0.45 : pulseEnv * 0.14;
+          val = 0.12 + wave * 0.16 + bassBoost;
+        }
+
+        const bh = Math.max(4, val * (height - 8));
+        const x = i * (barW + gap);
+        const y = height - bh;
+
+        ctx.fillStyle = i < barCount * 0.25 ? primary : (val > 0.62 ? accent : primary);
+        ctx.globalAlpha = analyser ? Math.min(1, 0.35 + val * 0.7) : 0.38;
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(x, y, barW, bh, 3);
+        } else {
+          ctx.rect(x, y, barW, bh);
+        }
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Baseline rule
+      ctx.fillStyle = muted;
+      ctx.globalAlpha = 0.18;
+      ctx.fillRect(0, height - 1, width, 1);
+      ctx.globalAlpha = 1;
+
+      // Update chroma mini bars
+      for (let i = 0; i < 12; i++) {
+        const bar = document.getElementById("chromaBar-" + i);
+        if (!bar) continue;
+        const c = state.chroma[i] || (CAMELOT_MAP[state.camelot].root === i ? 0.55 + pulseEnv * 0.35 : 0.12);
+        bar.style.height = Math.round(Math.max(12, Math.min(100, c * 100))) + "%";
+        bar.style.opacity = String(0.28 + Math.min(0.72, c * 0.85));
+      }
+    }
+
+    function startVisualLoop() {
+      const loop = (nowMs) => {
+        if (analyser && (state.sourceMode === "mic" || state.sourceMode === "demo")) {
+          analyzeLiveAudio(nowMs);
+        }
+        drawVisualizer(nowMs);
+        rafId = requestAnimationFrame(loop);
+      };
+      rafId = requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // 9. Recommendation Engine
+    // =========================================================================
+    function getRecommendations() {
+      const query = state.search.trim().toLowerCase();
+
+      return TRACK_LIBRARY.map(track => {
+        const rawDiff = track.bpm - state.bpm;
+        const absDiff = Math.abs(rawDiff);
+
+        // Check half/double-time compatibility
+        let effectiveDiff = absDiff;
+        let tempoLabel = rawDiff === 0 ? "Exact" : `${rawDiff > 0 ? "+" : ""}${rawDiff} BPM`;
+        let pitchPct = ((track.bpm - state.bpm) / state.bpm) * 100;
+        let isHalfDouble = false;
+
+        if (state.allowHalfDouble) {
+          const halfDiff = Math.abs(track.bpm - state.bpm * 0.5);
+          const doubleDiff = Math.abs(track.bpm - state.bpm * 2);
+          if (halfDiff < effectiveDiff) {
+            effectiveDiff = halfDiff;
+            tempoLabel = "½× Tempo";
+            pitchPct = ((track.bpm - state.bpm * 0.5) / (state.bpm * 0.5)) * 100;
+            isHalfDouble = true;
+          } else if (doubleDiff < effectiveDiff) {
+            effectiveDiff = doubleDiff;
+            tempoLabel = "2× Tempo";
+            pitchPct = ((track.bpm - state.bpm * 2) / (state.bpm * 2)) * 100;
+            isHalfDouble = true;
+          }
+        }
+
+        const harmonic = getHarmonicRelation(state.camelot, track.camelot);
+        const bpmScore = Math.max(0, 100 - effectiveDiff * 7.5);
+        const totalScore = Math.round(harmonic.score * 0.62 + bpmScore * 0.38);
+
+        return {
+          ...track,
+          harmonic,
+          effectiveDiff,
+          tempoLabel,
+          pitchPct,
+          isHalfDouble,
+          totalScore
+        };
+      })
+      .filter(item => {
+        if (item.effectiveDiff > state.bpmTol) return false;
+        if (state.genreFilter !== "all" && item.genre !== state.genreFilter) return false;
+        if (state.modeFilter === "same" && item.harmonic.category !== "same") return false;
+        if (state.modeFilter === "smooth" && !["same", "smooth"].includes(item.harmonic.category)) return false;
+        if (state.modeFilter === "energy" && item.harmonic.category !== "energy") return false;
+        if (query) {
+          const hay = `${item.title} ${item.artist} ${item.genre} ${item.camelot} ${item.cue}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => b.totalScore - a.totalScore || a.effectiveDiff - b.effectiveDiff);
+    }
+
+    // =========================================================================
+    // 10. Render Functions
+    // =========================================================================
+    function updateAudioUI() {
+      const mode = state.sourceMode;
+      els.statusDot.classList.remove("live-ring");
+      if (mode === "mic") {
+        els.statusDot.style.backgroundColor = cssVar("--success", "#22c55e");
+        els.statusDot.style.color = cssVar("--success", "#22c55e");
+        els.statusDot.classList.add("live-ring");
+        els.statusText.textContent = "Mic Live";
+        els.micBtnLabel.textContent = "Stop Mic";
+        els.audioMetaText.textContent = "Listening live — hold phone near speaker for 4–8 seconds to lock BPM & key";
+        els.audioMuteBtn.classList.add("hidden");
+        els.demoTrackLabel.classList.add("hidden");
+        els.demoBtnLabel.textContent = "Demo Track";
+      } else if (mode === "demo") {
+        els.statusDot.style.backgroundColor = cssVar("--primary", "#3b82f6");
+        els.statusDot.style.color = cssVar("--primary", "#3b82f6");
+        els.statusDot.classList.add("live-ring");
+        els.statusText.textContent = "Demo Synth";
+        els.micBtnLabel.textContent = "Listen with Mic";
+        els.demoBtnLabel.textContent = "Stop Demo";
+        els.audioMetaText.textContent = "Synthesized demo groove active — real Web Audio visualizer running";
+        els.audioMuteBtn.classList.remove("hidden");
+        els.demoTrackLabel.classList.remove("hidden");
+      } else {
+        els.statusDot.style.backgroundColor = cssVar("--muted-foreground", "#888");
+        els.statusText.textContent = "Ready";
+        els.micBtnLabel.textContent = "Listen with Mic";
+        els.demoBtnLabel.textContent = "Demo Track";
+        els.audioMetaText.textContent = "Tap \"Listen with Mic\" on your phone near the speaker, or try Demo Track";
+        els.inputLevelText.textContent = "0%";
+        els.audioMuteBtn.classList.add("hidden");
+        els.demoTrackLabel.classList.add("hidden");
+      }
+    }
+
+    function renderHeaderReadouts() {
+      const k = CAMELOT_MAP[state.camelot];
+      els.bpmValue.textContent = String(state.bpm);
+      els.bpmSlider.value = String(state.bpm);
+      els.camelotValue.textContent = k.code;
+      els.keyNameValue.textContent = k.short;
+      els.keySelect.value = k.code;
+
+      const isManual = state.sourceMode === "manual";
+      els.bpmConfText.textContent = isManual ? "Manual" : (state.bpmConf ? state.bpmConf + "% lock" : "Listening…");
+      els.keyConfText.textContent = isManual ? "Manual" : (state.keyConf ? state.keyConf + "% lock" : "Listening…");
+      els.bpmConfBar.style.width = (isManual ? 100 : Math.max(8, state.bpmConf)) + "%";
+      els.keyConfBar.style.width = (isManual ? 100 : Math.max(8, state.keyConf)) + "%";
+
+      els.crateCountBadge.textContent = String(state.crate.length);
+      els.crateTabBadge.textContent = String(state.crate.length);
+    }
+
+    function renderRecommendations() {
+      const recs = getRecommendations();
+      els.matchCountBadge.textContent = String(recs.length);
+
+      const cur = CAMELOT_MAP[state.camelot];
+      const prev = `${camelotNum(cur.num - 1)}${cur.mode}`;
+      const next = `${camelotNum(cur.num + 1)}${cur.mode}`;
+      const rel = `${cur.num}${cur.mode === "A" ? "B" : "A"}`;
+      const lift = `${camelotNum(cur.num + 2)}${cur.mode}`;
+
+      els.harmonicHintStrip.innerHTML = `
+        <span>From <strong class="text-[var(--foreground)]">${cur.code} (${cur.short})</strong> at <strong class="text-[var(--foreground)]">${state.bpm} BPM</strong>:</span>
+        <span class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)]">Smooth: ${prev}, ${cur.code}, ${next}, ${rel}</span>
+        <span class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)]">Energy lift: ${lift}</span>
+      `;
+
+      if (recs.length === 0) {
+        els.matchesGrid.innerHTML = "";
+        els.matchesEmpty.classList.remove("hidden");
+        return;
+      }
+
+      els.matchesEmpty.classList.add("hidden");
+      els.matchesGrid.innerHTML = recs.map(track => {
+        const inCrate = state.crate.includes(track.id);
+        const relColor =
+          track.harmonic.category === "same" ? "var(--success)" :
+          track.harmonic.category === "smooth" ? "var(--primary)" :
+          track.harmonic.category === "energy" ? "var(--warning)" : "var(--muted-foreground)";
+
+        const pitchStr = Math.abs(track.pitchPct) < 0.05
+          ? "0.0%"
+          : `${track.pitchPct > 0 ? "+" : ""}${track.pitchPct.toFixed(1)}%`;
+
+        const energyBars = Array.from({ length: 10 }, (_, idx) => `
+          <span class="w-1 h-2.5 rounded-full" style="background: ${idx < track.energy ? "var(--primary)" : "var(--border)"}; opacity: ${idx < track.energy ? 0.9 : 0.45}"></span>
+        `).join("");
+
+        return `
+          <article class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-3.5 flex flex-col gap-2.5 hover:border-[var(--primary)] transition-colors">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="text-sm font-semibold leading-snug truncate">${track.title}</h3>
+                <p class="text-xs text-[var(--muted-foreground)] truncate">${track.artist} · ${track.genre}</p>
+              </div>
+              <div class="shrink-0 text-right">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums border border-[var(--border)] bg-[var(--background)]">${track.totalScore}%</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold tabular-nums bg-[var(--background)] border border-[var(--card-border)]" style="color: ${relColor}">
+                ${track.camelot} · ${track.harmonic.label}
+              </span>
+              <span class="px-2 py-0.5 rounded-md bg-[var(--background)] border border-[var(--card-border)] tabular-nums text-[var(--foreground)]">
+                ${track.bpm} BPM <span class="text-[var(--muted-foreground)]">(${pitchStr})</span>
+              </span>
+              ${track.isHalfDouble ? `<span class="px-2 py-0.5 rounded-md bg-[var(--background)] border border-[var(--card-border)] text-[var(--muted-foreground)]">${track.tempoLabel}</span>` : ""}
+            </div>
+
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${track.cue}</p>
+
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-[var(--card-border)]">
+              <div class="flex items-center gap-1.5" title="Energy ${track.energy}/10">
+                <span class="text-xs text-[var(--muted-foreground)]">Energy</span>
+                <div class="flex items-center gap-0.5">${energyBars}</div>
+              </div>
+              <button data-crate-id="${track.id}" type="button" class="crate-toggle-btn px-2.5 py-1 rounded-lg text-xs font-medium border transition ${inCrate ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]" : "bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]"}">
+                ${inCrate ? "✓ In Crate" : "+ Crate"}
+              </button>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderCamelotWheel() {
+      const svg = els.camelotSvg;
+      const cx = 180, cy = 180;
+      const outerR = 166, midR = 114, innerR = 64;
+      const active = CAMELOT_MAP[state.camelot];
+
+      const polar = (r, deg) => {
+        const rad = (deg - 90) * Math.PI / 180;
+        return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+      };
+
+      const wedgePath = (r1, r2, a1, a2) => {
+        const [x1, y1] = polar(r2, a1);
+        const [x2, y2] = polar(r2, a2);
+        const [x3, y3] = polar(r1, a2);
+        const [x4, y4] = polar(r1, a1);
+        return `M ${x1} ${y1} A ${r2} ${r2} 0 0 1 ${x2} ${y2} L ${x3} ${y3} A ${r1} ${r1} 0 0 0 ${x4} ${y4} Z`;
+      };
+
+      const primary = cssVar("--primary", "#3b82f6");
+      const success = cssVar("--success", "#22c55e");
+      const warning = cssVar("--warning", "#f59e0b");
+      const bg = cssVar("--background", "#111");
+      const border = cssVar("--border", "#333");
+      const fg = cssVar("--foreground", "#fff");
+      const muted = cssVar("--muted-foreground", "#999");
+
+      let markup = "";
+      for (let i = 1; i <= 12; i++) {
+        const startA = (i - 1) * 30 - 15;
+        const endA = i * 30 - 15;
+        const midA = (startA + endA) / 2;
+
+        // Outer ring = B (Major), Inner ring = A (Minor)
+        const rings = [
+          { code: `${i}B`, r1: midR, r2: outerR, labelR: (midR + outerR) / 2 },
+          { code: `${i}A`, r1: innerR, r2: midR, labelR: (innerR + midR) / 2 }
+        ];
+
+        rings.forEach(ring => {
+          const rel = getHarmonicRelation(state.camelot, ring.code);
+          let fill = bg;
+          let textColor = muted;
+          let fillOpacity = 0.8;
+
+          if (ring.code === state.camelot) {
+            fill = primary; textColor = "#ffffff"; fillOpacity = 1;
+          } else if (rel.category === "smooth") {
+            fill = success; textColor = fg; fillOpacity = 0.28;
+          } else if (rel.category === "energy") {
+            fill = warning; textColor = fg; fillOpacity = 0.24;
+          }
+
+          const [lx, ly] = polar(ring.labelR, midA);
+          const kInfo = CAMELOT_MAP[ring.code];
+
+          markup += `
+            <g class="wheel-wedge" data-wheel-key="${ring.code}">
+              <path d="${wedgePath(ring.r1, ring.r2, startA, endA)}" fill="${fill}" fill-opacity="${fillOpacity}" stroke="${border}" stroke-width="1.5" />
+              <text x="${lx}" y="${ly - 5}" text-anchor="middle" dominant-baseline="middle" font-size="12" font-weight="700" fill="${textColor}">${ring.code}</text>
+              <text x="${lx}" y="${ly + 9}" text-anchor="middle" dominant-baseline="middle" font-size="12" fill="${textColor}" opacity="0.82">${kInfo.short}</text>
+            </g>
+          `;
+        });
+      }
+
+      // Center disc
+      markup += `
+        <circle cx="${cx}" cy="${cy}" r="${innerR - 6}" fill="${bg}" stroke="${border}" stroke-width="1.5" />
+        <text x="${cx}" y="${cy - 8}" text-anchor="middle" font-size="22" font-weight="700" fill="${primary}">${active.code}</text>
+        <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="12" fill="${muted}">${active.short}</text>
+      `;
+
+      svg.innerHTML = markup;
+
+      els.wheelActiveCode.textContent = active.code;
+      els.wheelActiveName.textContent = active.name;
+      els.jumpKeyText.textContent = active.code;
+
+      const items = [
+        { label: "Perfect Match", code: active.code, note: "Identical key" },
+        { label: "Smooth Down (−1)", code: `${camelotNum(active.num - 1)}${active.mode}`, note: "Mellow transition" },
+        { label: "Smooth Up (+1)", code: `${camelotNum(active.num + 1)}${active.mode}`, note: "Natural energy lift" },
+        { label: active.mode === "A" ? "Relative Major" : "Relative Minor", code: `${active.num}${active.mode === "A" ? "B" : "A"}`, note: "Mood change" },
+        { label: "Energy Boost (+2)", code: `${camelotNum(active.num + 2)}${active.mode}`, note: "Peak-time step up" },
+        { label: "Dominant (+7)", code: `${camelotNum(active.num + 7)}${active.mode}`, note: "Big crowd shift" }
+      ];
+
+      els.wheelRelations.innerHTML = items.map(it => {
+        const ki = CAMELOT_MAP[it.code];
+        return `
+          <button type="button" data-wheel-key="${it.code}" class="wheel-rel-btn text-left rounded-xl border border-[var(--border)] bg-[var(--background)] p-2.5 hover:border-[var(--primary)] transition">
+            <div class="text-xs text-[var(--muted-foreground)]">${it.label}</div>
+            <div class="text-sm font-semibold tabular-nums">${it.code} <span class="font-normal text-[var(--muted-foreground)]">${ki.short}</span></div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function renderCrate() {
+      const tracks = state.crate.map(id => TRACK_LIBRARY.find(t => t.id === id)).filter(Boolean);
+      if (tracks.length === 0) {
+        els.crateFlowWrap.classList.add("hidden");
+        els.crateList.innerHTML = "";
+        els.crateEmpty.classList.remove("hidden");
+        return;
+      }
+
+      els.crateFlowWrap.classList.remove("hidden");
+      els.crateEmpty.classList.add("hidden");
+
+      // Key flow strip
+      els.crateFlowStrip.innerHTML = tracks.map((t, idx) => {
+        const arrow = idx < tracks.length - 1
+          ? `<span class="text-xs text-[var(--muted-foreground)] px-0.5">→</span>`
+          : "";
+        return `
+          <span class="shrink-0 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium tabular-nums">
+            ${t.camelot} · ${t.bpm}
+          </span>${arrow}
+        `;
+      }).join("");
+
+      // Track list
+      els.crateList.innerHTML = tracks.map((t, idx) => {
+        const prev = idx > 0 ? tracks[idx - 1] : null;
+        const rel = prev ? getHarmonicRelation(prev.camelot, t.camelot) : null;
+        return `
+          <div class="rounded-xl border border-[var(--card-border)] bg-[var(--background)] p-3 flex items-center gap-3">
+            <span class="text-xs font-bold text-[var(--muted-foreground)] tabular-nums w-5 text-center">${idx + 1}</span>
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-semibold truncate">${t.title}</span>
+                ${rel ? `<span class="text-xs text-[var(--muted-foreground)]">(${rel.label} from ${prev.camelot})</span>` : ""}
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)] truncate">${t.artist} · ${t.bpm} BPM · ${t.camelot} · Energy ${t.energy}/10</p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button data-move-idx="${idx}" data-dir="-1" type="button" class="crate-move-btn px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs" ${idx === 0 ? "disabled opacity-40" : ""} aria-label="Move up">↑</button>
+              <button data-move-idx="${idx}" data-dir="1" type="button" class="crate-move-btn px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs" ${idx === tracks.length - 1 ? "disabled opacity-40" : ""} aria-label="Move down">↓</button>
+              <button data-remove-id="${t.id}" type="button" class="crate-remove-btn px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--error)]" aria-label="Remove">✕</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      drawEnergySparkline(tracks);
+    }
+
+    function drawEnergySparkline(tracks) {
+      const info = resizeCanvasDpr(els.energyCanvas);
+      if (!info || tracks.length === 0) return;
+      const { ctx, width, height } = info;
+      ctx.clearRect(0, 0, width, height);
+
+      const primary = cssVar("--primary", "#3b82f6");
+      const muted = cssVar("--muted-foreground", "#888");
+      const padX = 18, padY = 14;
+      const spanX = Math.max(1, width - padX * 2);
+      const spanY = Math.max(1, height - padY * 2);
+
+      const pts = tracks.map((t, i) => ({
+        x: tracks.length === 1 ? width / 2 : padX + (i / (tracks.length - 1)) * spanX,
+        y: padY + spanY - ((t.energy - 1) / 9) * spanY,
+        label: t.camelot,
+        energy: t.energy
+      }));
+
+      if (pts.length > 1) {
+        ctx.strokeStyle = primary;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+        ctx.stroke();
+      }
+
+      pts.forEach(p => {
+        ctx.fillStyle = primary;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = muted;
+        ctx.font = "12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(p.label, p.x, Math.max(11, p.y - 8));
+      });
+    }
+
+    function renderTabs() {
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = active
+          ? "tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] transition"
+          : "tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)] transition";
+      });
+
+      ["matches", "wheel", "crate"].forEach(tab => {
+        document.getElementById("tab-" + tab).classList.toggle("hidden", state.activeTab !== tab);
+      });
+
+      // Only show filter bar on Matches tab on desktop
+      if (state.activeTab !== "matches") {
+        els.filtersBar.classList.remove("sm:block");
+        els.filtersBar.classList.add("hidden");
+        els.filterToggleBtn.classList.add("hidden");
+      } else {
+        els.filtersBar.classList.add("sm:block");
+        els.filterToggleBtn.classList.remove("hidden");
+      }
+
+      if (state.activeTab === "wheel") renderCamelotWheel();
+      if (state.activeTab === "crate") renderCrate();
+    }
+
+    function renderModeChips() {
+      document.querySelectorAll(".mode-chip").forEach(chip => {
+        const active = chip.dataset.mode === state.modeFilter;
+        chip.className = active
+          ? "mode-chip px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] transition"
+          : "mode-chip px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition";
+      });
+    }
+
+    function renderAll() {
+      updateAudioUI();
+      renderHeaderReadouts();
+      renderModeChips();
+      renderRecommendations();
+      renderTabs();
+    }
+
+    // =========================================================================
+    // 11. Event Listeners
+    // =========================================================================
+    function bindEvents() {
+      els.noticeCloseBtn.addEventListener("click", hideNotice);
+      els.micToggleBtn.addEventListener("click", toggleMic);
+      els.demoToggleBtn.addEventListener("click", toggleDemo);
+      els.audioMuteBtn.addEventListener("click", toggleDemoMute);
+      els.tapTempoBtn.addEventListener("click", handleTapTempo);
+
+      els.crateQuickBtn.addEventListener("click", () => {
+        state.activeTab = "crate";
+        renderTabs();
+      });
+
+      // BPM controls
+      const setBpm = val => {
+        state.bpm = Math.max(70, Math.min(176, Math.round(val)));
+        if (state.sourceMode === "manual") state.bpmConf = 100;
+        renderAll();
+      };
+      els.bpmMinusBtn.addEventListener("click", () => setBpm(state.bpm - 1));
+      els.bpmPlusBtn.addEventListener("click", () => setBpm(state.bpm + 1));
+      els.bpmHalfBtn.addEventListener("click", () => setBpm(state.bpm * 0.5));
+      els.bpmDoubleBtn.addEventListener("click", () => setBpm(state.bpm * 2));
+      els.bpmSlider.addEventListener("input", e => setBpm(Number(e.target.value)));
+
+      // Key controls
+      const stepKey = delta => {
+        const cur = CAMELOT_MAP[state.camelot];
+        state.camelot = `${camelotNum(cur.num + delta)}${cur.mode}`;
+        renderAll();
+      };
+      els.keyPrevBtn.addEventListener("click", () => stepKey(-1));
+      els.keyNextBtn.addEventListener("click", () => stepKey(1));
+      els.keyModeBtn.addEventListener("click", () => {
+        const cur = CAMELOT_MAP[state.camelot];
+        state.camelot = `${cur.num}${cur.mode === "A" ? "B" : "A"}`;
+        renderAll();
+      });
+      els.keySelect.addEventListener("change", e => {
+        state.camelot = e.target.value;
+        renderAll();
+      });
+      els.autoLockToggle.addEventListener("change", e => {
+        state.autoLock = e.target.checked;
+      });
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.activeTab = btn.dataset.tab;
+          renderTabs();
+        });
+      });
+
+      // Mobile filter toggle
+      els.filterToggleBtn.addEventListener("click", () => {
+        els.filtersBar.classList.toggle("hidden");
+      });
+
+      // Filters
+      document.querySelectorAll(".mode-chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          state.modeFilter = chip.dataset.mode;
+          renderModeChips();
+          renderRecommendations();
+        });
+      });
+      els.genreSelect.addEventListener("change", e => {
+        state.genreFilter = e.target.value;
+        renderRecommendations();
+      });
+      els.bpmTolSlider.addEventListener("input", e => {
+        state.bpmTol = Number(e.target.value);
+        els.bpmTolLabel.textContent = "±" + state.bpmTol;
+        renderRecommendations();
+      });
+      els.halfDoubleToggle.addEventListener("change", e => {
+        state.allowHalfDouble = e.target.checked;
+        renderRecommendations();
+      });
+      els.searchInput.addEventListener("input", e => {
+        state.search = e.target.value;
+        renderRecommendations();
+      });
+      els.resetFiltersBtn.addEventListener("click", () => {
+        state.modeFilter = "all";
+        state.genreFilter = "all";
+        state.bpmTol = 10;
+        state.search = "";
+        els.genreSelect.value = "all";
+        els.bpmTolSlider.value = "10";
+        els.bpmTolLabel.textContent = "±10";
+        els.searchInput.value = "";
+        renderModeChips();
+        renderRecommendations();
+      });
+
+      // Track crate toggle (event delegation)
+      els.matchesGrid.addEventListener("click", e => {
+        const btn = e.target.closest(".crate-toggle-btn");
+        if (!btn) return;
+        const id = Number(btn.dataset.crateId);
+        const idx = state.crate.indexOf(id);
+        if (idx >= 0) {
+          state.crate.splice(idx, 1);
+          showToast("Removed from crate");
+        } else {
+          state.crate.push(id);
+          showToast("Added to Next Up Crate");
+        }
+        saveCrate();
+        renderHeaderReadouts();
+        renderRecommendations();
+        if (state.activeTab === "crate") renderCrate();
+      });
+
+      // Wheel clicks (event delegation)
+      els.camelotSvg.addEventListener("click", e => {
+        const target = e.target.closest("[data-wheel-key]");
+        if (!target) return;
+        state.camelot = target.dataset.wheelKey;
+        renderAll();
+      });
+      els.wheelRelations.addEventListener("click", e => {
+        const target = e.target.closest("[data-wheel-key]");
+        if (!target) return;
+        state.camelot = target.dataset.wheelKey;
+        renderAll();
+      });
+      els.jumpToMatchesBtn.addEventListener("click", () => {
+        state.activeTab = "matches";
+        renderTabs();
+      });
+
+      // Crate reorder / remove
+      els.crateList.addEventListener("click", e => {
+        const moveBtn = e.target.closest(".crate-move-btn");
+        if (moveBtn) {
+          const idx = Number(moveBtn.dataset.moveIdx);
+          const dir = Number(moveBtn.dataset.dir);
+          const swap = idx + dir;
+          if (swap >= 0 && swap < state.crate.length) {
+            [state.crate[idx], state.crate[swap]] = [state.crate[swap], state.crate[idx]];
+            saveCrate();
+            renderCrate();
+          }
+          return;
+        }
+        const remBtn = e.target.closest(".crate-remove-btn");
+        if (remBtn) {
+          const id = Number(remBtn.dataset.removeId);
+          state.crate = state.crate.filter(x => x !== id);
+          saveCrate();
+          renderHeaderReadouts();
+          renderCrate();
+          renderRecommendations();
+        }
+      });
+
+      els.clearCrateBtn.addEventListener("click", () => {
+        if (state.crate.length === 0) return;
+        state.crate = [];
+        saveCrate();
+        renderHeaderReadouts();
+        renderCrate();
+        renderRecommendations();
+        showToast("Crate cleared");
+      });
+
+      els.copyCrateBtn.addEventListener("click", async () => {
+        const tracks = state.crate.map(id => TRACK_LIBRARY.find(t => t.id === id)).filter(Boolean);
+        if (tracks.length === 0) return showToast("Crate is empty");
+        const text = tracks.map((t, i) => `${i + 1}. ${t.artist} – ${t.title} (${t.bpm} BPM, ${t.camelot})`).join("\n");
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast("Setlist copied!");
+        } catch (_) {
+          showToast("Copy blocked in preview");
+        }
+      });
+
+      // Redraw theme-sensitive SVG/Canvas on live theme switch
+      window.addEventListener("themechange", () => {
+        updateAudioUI();
+        if (state.activeTab === "wheel") renderCamelotWheel();
+        if (state.activeTab === "crate") renderCrate();
+      });
+
+      window.addEventListener("resize", () => {
+        if (state.activeTab === "crate") renderCrate();
+      });
+
+      // Mic & Browser Diagnostics
+      const diagToggleBtn = document.getElementById("diagToggleBtn");
+      const diagPanel = document.getElementById("diagPanel");
+      const diagRefreshBtn = document.getElementById("diagRefreshBtn");
+      if (diagToggleBtn && diagPanel) {
+        diagToggleBtn.addEventListener("click", () => {
+          diagPanel.classList.toggle("hidden");
+          if (!diagPanel.classList.contains("hidden")) updateMicDiagnostics();
+        });
+      }
+      if (diagRefreshBtn) {
+        diagRefreshBtn.addEventListener("click", updateMicDiagnostics);
+      }
+    }
+
+    function detectBrowserName() {
+      const ua = navigator.userAgent || "";
+      const isIOS = /iPhone|iPad|iPod/i.test(ua);
+      const isAndroid = /Android/i.test(ua);
+      const os = isIOS ? "iOS" : isAndroid ? "Android" : /Mac/i.test(ua) ? "macOS" : /Win/i.test(ua) ? "Windows" : "Linux";
+
+      if (isIOS && !/Safari/i.test(ua) && /AppleWebKit/i.test(ua)) return `In-App WebView (${os})`;
+      if (isAndroid && /\bwv\b/i.test(ua)) return `In-App WebView (${os})`;
+      if (/CriOS|EdgiOS/i.test(ua)) return `${/CriOS/i.test(ua) ? "Chrome" : "Edge"} (${os})`;
+      if (/FxiOS/i.test(ua)) return `Firefox (${os})`;
+      if (/Edg\//i.test(ua)) return `Edge (${os})`;
+      if (/Chrome\//i.test(ua)) return `Chrome (${os})`;
+      if (/Firefox\//i.test(ua)) return `Firefox (${os})`;
+      if (/Safari\//i.test(ua)) return `Safari (${os})`;
+      return `Browser (${os})`;
+    }
+
+    async function updateMicDiagnostics() {
+      const bEl = document.getElementById("diagBrowser");
+      const fEl = document.getElementById("diagFrame");
+      const sEl = document.getElementById("diagSecure");
+      const pEl = document.getElementById("diagPerm");
+      const aEl = document.getElementById("diagAdvice");
+      if (!bEl) return;
+
+      const browser = detectBrowserName();
+      const inIframe = window.self !== window.top;
+      const isSecure = Boolean(window.isSecureContext);
+      const hasMedia = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+
+      bEl.textContent = browser;
+      fEl.textContent = inIframe ? "Embedded iframe" : "Top-level tab";
+      sEl.textContent = isSecure ? "HTTPS / Secure" : "Not secure";
+
+      let permState = hasMedia ? "prompt / ready" : "API blocked";
+      if (hasMedia && navigator.permissions && navigator.permissions.query) {
+        try {
+          const res = await navigator.permissions.query({ name: "microphone" });
+          permState = res.state;
+        } catch (_) {
+          // Safari often throws for 'microphone' permission query
+          permState = "ask on tap";
+        }
+      }
+      pEl.textContent = permState;
+
+      const tips = [];
+      if (inIframe) {
+        tips.push("You are viewing this inside an embedded preview frame. Embedded previews often block microphone access even if your browser allows it.");
+      }
+      if (!isSecure) {
+        tips.push("This page is not running over HTTPS. Open the deployed HTTPS URL on your phone to unlock getUserMedia.");
+      }
+      if (permState === "denied") {
+        tips.push(`Microphone is currently denied in ${browser}. Open your phone's browser/app settings and set Microphone to Allow, then tap Refresh.`);
+      } else if (!inIframe && isSecure && hasMedia) {
+        tips.push(`Environment looks good! Tap "Listen with Mic" above to trigger the permission prompt in ${browser}.`);
+      }
+      aEl.textContent = tips.join(" ");
+    }
+
+    initControls();
+  </script>
+</body>
+</html>
